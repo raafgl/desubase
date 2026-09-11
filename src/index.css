@@ -1,0 +1,223 @@
+@import "tailwindcss";
+@import "lenis/dist/lenis.css";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: 'Space Grotesk', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-serif: 'Space Grotesk', serif;
+  --color-accent: var(--accent-color);
+  --color-red-600: var(--accent-color);
+  --color-red-500: var(--accent-color);
+  --color-red-700: var(--accent-color);
+  --color-red-400: var(--accent-color);
+}
+
+:root {
+  --accent-color: #dc2626;
+  --font-family-current: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+[data-font="plus-jakarta"] {
+  --font-family-current: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+}
+
+[data-font="space-grotesk"] {
+  --font-family-current: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+}
+
+[data-font="syne"] {
+  --font-family-current: 'Syne', system-ui, -apple-system, sans-serif;
+}
+
+[data-font="dm-sans"] {
+  --font-family-current: 'DM Sans', system-ui, -apple-system, sans-serif;
+}
+
+body {
+  font-family: var(--font-family-current);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* UI Style Variations */
+[data-ui-style="modular"] {
+  --card-radius: 1.25rem;
+  --button-radius: 9999px;
+  --border-style-rule: solid;
+}
+
+[data-ui-style="brutalist"] {
+  --card-radius: 0.5rem;
+  --button-radius: 0.5rem;
+  --border-style-rule: solid;
+}
+
+[data-ui-style="editorial"] {
+  --card-radius: 1.75rem;
+  --button-radius: 9999px;
+  --border-style-rule: solid;
+}
+
+[data-ui-style="classic"] {
+  --card-radius: 1.5rem;
+  --button-radius: 9999px;
+  --border-style-rule: solid;
+}
+
+.text-accent {
+  color: var(--accent-color) !important;
+}
+
+.bg-accent {
+  background-color: var(--accent-color) !important;
+}
+
+.border-accent {
+  border-color: var(--accent-color) !important;
+}
+
+.decoration-accent {
+  text-decoration-color: var(--accent-color) !important;
+}
+
+.fill-accent {
+  fill: var(--accent-color) !important;
+}
+
+.stroke-accent {
+  stroke: var(--accent-color) !important;
+}
+
+/* Cross-browser robust stagger animation (solves Firefox Framer Motion re-trigger bug) */
+@keyframes staggerFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.stagger-item {
+  animation: staggerFadeIn 0.5s cubic-bezier(0.215, 0.61, 0.355, 1) both;
+  will-change: transform, opacity;
+}
+
+/* Modular Grid crosshair decorators */
+.grid-crosshair {
+  position: relative;
+}
+.grid-crosshair::before {
+  content: "+";
+  position: absolute;
+  top: -10px;
+  left: -6px;
+  font-size: 11px;
+  font-family: monospace;
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+/* Button & Interactive Press Physics */
+button, [role="button"] {
+  touch-action: manipulation;
+  user-select: none;
+}
+
+button:not(:disabled):active, [role="button"]:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+/* Tabular Numbers for counts, scores, and statistics */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Smooth Lenis Scroll Integration */
+html.lenis, html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+.lenis.lenis-scrolling iframe {
+  pointer-events: none;
+}
+
+/* Touch device hover state isolation */
+@media (hover: none) and (pointer: coarse) {
+  .group:hover .group-hover\:scale-105 {
+    transform: none !important;
+  }
+}
+
+/* Series Hover Focus & Darken Effect */
+.series-grid-container:has(.series-card:hover) .series-card:not(:hover) {
+  opacity: 0.38;
+  filter: brightness(0.65) contrast(0.95);
+  transition: opacity 0.3s cubic-bezier(0.23, 1, 0.32, 1), filter 0.3s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.dark .series-grid-container:has(.series-card:hover) .series-card:not(:hover) {
+  opacity: 0.28;
+  filter: brightness(0.4) contrast(0.95);
+}
+
+.series-card {
+  transition: opacity 0.3s cubic-bezier(0.23, 1, 0.32, 1), filter 0.3s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.series-card:hover {
+  opacity: 1 !important;
+  filter: brightness(1) contrast(1) !important;
+  z-index: 10;
+}
+
+.series-list-container:has(.series-list-item:hover) .series-list-item:not(:hover) {
+  opacity: 0.38;
+  filter: brightness(0.7);
+  transition: opacity 0.3s cubic-bezier(0.23, 1, 0.32, 1), filter 0.3s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.dark .series-list-container:has(.series-list-item:hover) .series-list-item:not(:hover) {
+  opacity: 0.28;
+  filter: brightness(0.45);
+}
+
+.series-list-item {
+  transition: opacity 0.3s cubic-bezier(0.23, 1, 0.32, 1), filter 0.3s cubic-bezier(0.23, 1, 0.32, 1), background-color 0.2s ease;
+}
+
+.series-list-item:hover {
+  opacity: 1 !important;
+  filter: none !important;
+}
+
+/* Reduced Motion Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .animate-spin {
+    animation: none !important;
+  }
+}
+

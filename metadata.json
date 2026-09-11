@@ -1,0 +1,8 @@
+{
+  "name": "Manga Database v2",
+  "description": "Base de datos personal para gestionar y catalogar colecciones de manga de forma local con interfaz moderna, copia de seguridad, exportación y búsqueda.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
