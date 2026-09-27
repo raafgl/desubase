@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx';
 import { Manga } from '../types';
 import { batchImportMangas } from '../services/api';
+import { parseAuthorsString } from '../components/AuthorsInput';
 
 /**
  * Import collection from JSON (.json)
@@ -79,7 +80,9 @@ export async function importFromFile(file: File, replace: boolean = false): Prom
           };
 
           const title = String(getVal("Título", "Title", "title", "Nombre", "ID") || "").trim();
-          const authors = String(getVal("Autor(es)", "Authors", "authors", "Autor", "Author") || "Desconocido").trim();
+          const rawAuthors = String(getVal("Autor(es)", "Authors", "authors", "Autor", "Author") || "Desconocido").trim();
+          const parsedAuthors = parseAuthorsString(rawAuthors);
+          const authors = parsedAuthors.length > 0 ? parsedAuthors.join(', ') : (rawAuthors || "Desconocido");
           const volumes = Number(getVal("Volúmenes", "Volumes", "volumes", "Vols", "Tomos")) || 1;
           const readingYear = Number(getVal("Año de Lectura", "Reading Year", "readingYear", "Año", "Year")) || new Date().getFullYear();
           const score = Math.min(10, Math.max(0, Math.round(Number(getVal("Nota (0-10)", "Nota", "Score", "score", "Puntuación")) || 0)));
@@ -207,12 +210,35 @@ export function exportToCSV(mangas: Manga[], filename: string = 'Manga_Database_
  * Export collection to JSON (.json)
  */
 export function exportToJSON(mangas: Manga[], filename: string = 'Manga_Database_Export.json') {
-  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(mangas, null, 2));
+  const jsonStr = JSON.stringify(mangas, null, 2);
+  const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
-  link.setAttribute('href', dataStr);
+  link.setAttribute('href', url);
   link.setAttribute('download', filename);
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+/**
+ * Export collection to all three formats sequentially (Excel, CSV, and JSON)
+ */
+export async function exportAllFormats(mangas: Manga[], baseFilename: string = 'Manga_Database_Export'): Promise<void> {
+  // 1. Export Excel
+  exportToExcel(mangas, `${baseFilename}.xlsx`);
+  
+  // Brief pause between browser downloads
+  await new Promise((resolve) => setTimeout(resolve, 350));
+  
+  // 2. Export CSV
+  exportToCSV(mangas, `${baseFilename}.csv`);
+  
+  // Brief pause between browser downloads
+  await new Promise((resolve) => setTimeout(resolve, 350));
+  
+  // 3. Export JSON
+  exportToJSON(mangas, `${baseFilename}.json`);
 }
 

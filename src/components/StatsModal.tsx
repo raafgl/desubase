@@ -1,8 +1,8 @@
 import { useTranslation } from '../context/LanguageContext';
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Manga } from '../types';
-import { X, BarChart3 } from 'lucide-react';
+import { X, BarChart3, Layers, Building2, ChevronDown, ChevronUp } from 'lucide-react';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 
 interface StatsContentProps {
@@ -11,6 +11,7 @@ interface StatsContentProps {
 
 export const StatsContent: React.FC<StatsContentProps> = ({ mangas }) => {
   const { t } = useTranslation();
+  const [showAllPublishers, setShowAllPublishers] = useState(false);
 
   const stats = useMemo(() => {
     const totalMangas = mangas.length;
@@ -22,30 +23,83 @@ export const StatsContent: React.FC<StatsContentProps> = ({ mangas }) => {
     const scoreCounts: Record<number, number> = {};
     for (let i = 0; i <= 10; i++) scoreCounts[i] = 0;
     
-    const demoCounts: Record<string, number> = {};
+    const demoCounts: Record<string, { count: number; volumes: number }> = {};
+    const pubCounts: Record<string, { count: number; volumes: number; totalScore: number; scoredCount: number }> = {};
     const yearCounts: Record<number, number> = {};
 
     mangas.forEach(m => {
       const scoreInt = Math.min(10, Math.max(0, Math.round(m.score || 0)));
       scoreCounts[scoreInt] = (scoreCounts[scoreInt] || 0) + 1;
 
-      if (m.demography) {
-        demoCounts[m.demography] = (demoCounts[m.demography] || 0) + 1;
+      // Demography
+      const rawDemo = (m.demography || '').trim();
+      const demoKey = rawDemo || 'unspecified';
+      if (!demoCounts[demoKey]) {
+        demoCounts[demoKey] = { count: 0, volumes: 0 };
       }
+      demoCounts[demoKey].count += 1;
+      demoCounts[demoKey].volumes += (m.volumes || 0);
+
+      // Publisher
+      const rawPub = (m.publisher || '').trim();
+      const pubKey = rawPub || 'unspecified';
+      if (!pubCounts[pubKey]) {
+        pubCounts[pubKey] = { count: 0, volumes: 0, totalScore: 0, scoredCount: 0 };
+      }
+      pubCounts[pubKey].count += 1;
+      pubCounts[pubKey].volumes += (m.volumes || 0);
+      if (typeof m.score === 'number' && m.score > 0) {
+        pubCounts[pubKey].totalScore += m.score;
+        pubCounts[pubKey].scoredCount += 1;
+      }
+
+      // Year
       if (m.readingYear) {
         yearCounts[m.readingYear] = (yearCounts[m.readingYear] || 0) + 1;
       }
     });
+
+    const demographiesSorted = Object.entries(demoCounts)
+      .map(([name, data]) => ({
+        name,
+        displayName: name === 'unspecified' ? t('unspecified') : name,
+        count: data.count,
+        volumes: data.volumes,
+        percentage: totalMangas > 0 ? (data.count / totalMangas) * 100 : 0
+      }))
+      .sort((a, b) => b.count - a.count || b.volumes - a.volumes);
+
+    const publishersSorted = Object.entries(pubCounts)
+      .map(([name, data]) => ({
+        name,
+        displayName: name === 'unspecified' ? t('unspecified') : name,
+        count: data.count,
+        volumes: data.volumes,
+        avgScore: data.scoredCount > 0 ? (data.totalScore / data.scoredCount).toFixed(1) : null,
+        percentage: totalMangas > 0 ? (data.count / totalMangas) * 100 : 0
+      }))
+      .sort((a, b) => b.count - a.count || b.volumes - a.volumes);
+
+    const distinctPublishersCount = Object.keys(pubCounts).filter(k => k !== 'unspecified').length;
+    const distinctDemographiesCount = Object.keys(demoCounts).filter(k => k !== 'unspecified').length;
 
     return {
       totalMangas,
       totalVolumes,
       avgScore,
       scoreCounts,
+      demographiesSorted,
+      publishersSorted,
+      distinctPublishersCount,
+      distinctDemographiesCount,
       yearsSorted: Object.keys(yearCounts).map(Number).sort((a, b) => b - a),
       yearCounts
     };
-  }, [mangas]);
+  }, [mangas, t]);
+
+  const visiblePublishers = showAllPublishers 
+    ? stats.publishersSorted 
+    : stats.publishersSorted.slice(0, 6);
 
   return (
     <div className="space-y-8 pb-4">
@@ -114,6 +168,173 @@ export const StatsContent: React.FC<StatsContentProps> = ({ mangas }) => {
           })}
         </div>
       </div>
+
+      {/* Demography Distribution */}
+      {stats.demographiesSorted.length > 0 && (
+        <div className="pt-6 border-t border-neutral-300/70 dark:border-neutral-800 space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Layers size={14} className="text-red-600 dark:text-red-500" />
+              <h4 className="text-[10px] font-mono uppercase tracking-[0.2em] font-bold text-neutral-700 dark:text-neutral-300">
+                {t('demographyDistribution')}
+              </h4>
+            </div>
+            <span className="text-[10px] font-mono text-neutral-500 dark:text-neutral-400">
+              {stats.distinctDemographiesCount} {t('distinctDemographies')}
+            </span>
+          </div>
+
+          {/* Demography Composite Proportional Bar */}
+          <div className="w-full h-3 bg-neutral-200 dark:bg-neutral-800/80 border border-neutral-300/60 dark:border-neutral-700/60 overflow-hidden flex">
+            {stats.demographiesSorted.map((demo, idx) => {
+              const colors = [
+                'bg-red-600 dark:bg-red-500',
+                'bg-neutral-900 dark:bg-neutral-200',
+                'bg-neutral-500 dark:bg-neutral-500',
+                'bg-red-400 dark:bg-red-700',
+                'bg-neutral-400 dark:bg-neutral-600',
+                'bg-neutral-300 dark:bg-neutral-700',
+              ];
+              const color = colors[idx % colors.length];
+              return (
+                <div
+                  key={demo.name}
+                  className={`h-full ${color} transition-all duration-500`}
+                  style={{ width: `${demo.percentage}%` }}
+                  title={`${demo.displayName}: ${demo.count} (${demo.percentage.toFixed(1)}%)`}
+                />
+              );
+            })}
+          </div>
+
+          {/* Demography Grid Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {stats.demographiesSorted.map((demo) => (
+              <div 
+                key={demo.name}
+                className="p-3 border border-neutral-300 dark:border-neutral-800 bg-white/40 dark:bg-neutral-900/30 flex flex-col justify-between gap-2"
+              >
+                <div className="flex items-center justify-between min-w-0">
+                  <span className="font-bold text-xs uppercase tracking-wider text-neutral-900 dark:text-neutral-100 truncate">
+                    {demo.displayName}
+                  </span>
+                  <span className="text-[11px] font-mono font-bold text-red-600 dark:text-red-400 px-1.5 py-0.5 bg-red-500/10 shrink-0">
+                    {demo.percentage.toFixed(1)}%
+                  </span>
+                </div>
+
+                <div className="w-full h-1.5 bg-neutral-200 dark:bg-neutral-800 overflow-hidden">
+                  <div 
+                    className="h-full bg-red-600 dark:bg-red-500 transition-all duration-500"
+                    style={{ width: `${demo.percentage}%` }}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
+                  <span>
+                    {demo.count} {demo.count === 1 ? t('entrySingle') : t('entriesCount')}
+                  </span>
+                  <span>
+                    {demo.volumes} {t('volumesCount')}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Publisher Distribution */}
+      {stats.publishersSorted.length > 0 && (
+        <div className="pt-6 border-t border-neutral-300/70 dark:border-neutral-800 space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Building2 size={14} className="text-red-600 dark:text-red-500" />
+              <h4 className="text-[10px] font-mono uppercase tracking-[0.2em] font-bold text-neutral-700 dark:text-neutral-300">
+                {t('publisherDistribution')}
+              </h4>
+            </div>
+            <span className="text-[10px] font-mono text-neutral-500 dark:text-neutral-400">
+              {stats.distinctPublishersCount} {t('distinctPublishers')}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {visiblePublishers.map((pub, idx) => (
+              <div 
+                key={pub.name}
+                className="p-3 border border-neutral-300 dark:border-neutral-800 bg-white/40 dark:bg-neutral-900/30 flex flex-col justify-between gap-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className={`text-[10px] font-mono font-bold px-1.5 py-0.5 shrink-0 ${
+                      idx === 0 
+                        ? 'bg-red-600 text-white' 
+                        : idx < 3
+                        ? 'bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900'
+                        : 'border border-neutral-300 dark:border-neutral-700 text-neutral-600 dark:text-neutral-400'
+                    }`}>
+                      #{idx + 1}
+                    </span>
+                    <span className="font-bold text-xs uppercase tracking-wide text-neutral-900 dark:text-neutral-100 truncate">
+                      {pub.displayName}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {pub.avgScore && (
+                      <span className="text-[10px] font-mono font-bold text-neutral-700 dark:text-neutral-300 px-1.5 py-0.5 bg-neutral-200/80 dark:bg-neutral-800 border border-neutral-300/50 dark:border-neutral-700/50">
+                        ★ {pub.avgScore}
+                      </span>
+                    )}
+                    <span className="text-[11px] font-mono font-bold text-red-600 dark:text-red-400 px-1.5 py-0.5 bg-red-500/10">
+                      {pub.percentage.toFixed(1)}%
+                    </span>
+                  </div>
+                </div>
+
+                <div className="w-full h-1.5 bg-neutral-200 dark:bg-neutral-800 overflow-hidden">
+                  <div 
+                    className="h-full bg-neutral-900 dark:bg-neutral-200 transition-all duration-500"
+                    style={{ width: `${(pub.count / (stats.publishersSorted[0]?.count || 1)) * 100}%` }}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
+                  <span>
+                    {pub.count} {pub.count === 1 ? t('entrySingle') : t('entriesCount')}
+                  </span>
+                  <span>
+                    {pub.volumes} {t('volumesCount')}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {stats.publishersSorted.length > 6 && (
+            <div className="flex justify-center pt-1">
+              <button
+                type="button"
+                onClick={() => setShowAllPublishers(!showAllPublishers)}
+                className="text-xs font-mono uppercase tracking-wider font-semibold text-neutral-700 dark:text-neutral-300 hover:text-red-600 dark:hover:text-red-400 border border-neutral-300 dark:border-neutral-800 px-4 py-2 bg-white/50 dark:bg-neutral-900/50 hover:border-neutral-400 dark:hover:border-neutral-700 transition-colors flex items-center gap-2 cursor-pointer"
+              >
+                {showAllPublishers ? (
+                  <>
+                    <ChevronUp size={14} />
+                    <span>{t('showFewerPublishers')}</span>
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown size={14} />
+                    <span>{t('showAllPublishers')} ({stats.publishersSorted.length})</span>
+                  </>
+                )}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Reading Years Distribution */}
       {stats.yearsSorted.length > 0 && (

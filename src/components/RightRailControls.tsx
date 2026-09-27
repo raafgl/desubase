@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Save, Menu, ChevronLeft, ChevronRight, X, Download, Upload, Database, BarChart3, Palette, Trash2, Sparkles } from 'lucide-react';
+import { Save, Menu, ChevronLeft, ChevronRight, X, Download, Upload, Database, BarChart3, Palette, Trash2, Sparkles, Wand2 } from 'lucide-react';
 import { useTranslation } from '../context/LanguageContext';
 
 interface RightRailControlsProps {
@@ -15,6 +15,7 @@ interface RightRailControlsProps {
   onOpenExport: () => void;
   onOpenImport: () => void;
   onOpenBackup: () => void;
+  onOpenMaintenance: () => void;
   onOpenStats: () => void;
   onOpenStyle: () => void;
   onOpenDeleteAll: () => void;
@@ -33,6 +34,7 @@ export const RightRailControls: React.FC<RightRailControlsProps> = ({
   onOpenExport,
   onOpenImport,
   onOpenBackup,
+  onOpenMaintenance,
   onOpenStats,
   onOpenStyle,
   onOpenDeleteAll,
@@ -140,7 +142,7 @@ export const RightRailControls: React.FC<RightRailControlsProps> = ({
                   className={`flex flex-col w-full px-1 flex-1 min-h-0 h-full ${isDisabled ? 'pointer-events-none' : ''}`}
                 >
                   <div className="text-[10px] font-bold uppercase tracking-widest text-neutral-900 dark:text-white mb-2 text-center truncate shrink-0">
-                    PAGES
+                    {t('pages')}
                   </div>
                   
                   <div className="flex-1 min-h-0 flex flex-col space-y-0.5 overflow-y-auto no-scrollbar" data-lenis-prevent>
@@ -225,6 +227,14 @@ export const RightRailControls: React.FC<RightRailControlsProps> = ({
                 <div className="overflow-hidden">
                   <div className="text-sm font-medium text-neutral-900 dark:text-white truncate">{t('manageBackups')}</div>
                   <div className="text-[11px] text-neutral-500 truncate">{t('createRestoreBackups')}</div>
+                </div>
+              </button>
+
+              <button onClick={() => handleAction(onOpenMaintenance)} className="w-full flex items-center gap-4 px-6 py-4 hover:bg-neutral-200/50 dark:hover:bg-neutral-800/50 transition-colors text-left group border-none outline-none">
+                <div className="text-neutral-500 group-hover:text-red-600 dark:group-hover:text-red-500 transition-colors shrink-0"><Wand2 size={20} strokeWidth={1.5} /></div>
+                <div className="overflow-hidden">
+                  <div className="text-sm font-medium text-neutral-900 dark:text-white truncate">{t('databaseMaintenanceMenu')}</div>
+                  <div className="text-[11px] text-neutral-500 truncate">{t('databaseMaintenanceDesc')}</div>
                 </div>
               </button>
 

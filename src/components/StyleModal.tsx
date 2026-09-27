@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Sun, Moon, Palette, RotateCcw, Check, Globe, Sparkles } from 'lucide-react';
+import { X, Sun, Moon, Palette, RotateCcw, Check, Globe, Sparkles, LayoutGrid } from 'lucide-react';
 import { useTranslation } from '../context/LanguageContext';
 import { useFocusTrap } from '../hooks/useFocusTrap';
+import { GridColumns } from '../types';
 
 interface StyleModalProps {
   isOpen: boolean;
@@ -16,6 +17,8 @@ interface StyleModalProps {
   onFontPresetChange?: (font: any) => void;
   itemsPerPage?: number | 'all';
   onItemsPerPageChange?: (val: number | 'all') => void;
+  gridColumns?: GridColumns;
+  onGridColumnsChange?: (cols: GridColumns) => void;
 }
 
 const PRESET_COLORS = [
@@ -40,6 +43,8 @@ export const StyleModal: React.FC<StyleModalProps> = ({
   onAccentColorChange,
   itemsPerPage = 48,
   onItemsPerPageChange,
+  gridColumns = 5,
+  onGridColumnsChange,
 }) => {
   const modalRef = useFocusTrap(isOpen);
   const { t, language, setLanguage } = useTranslation();
@@ -265,12 +270,51 @@ export const StyleModal: React.FC<StyleModalProps> = ({
                 </div>
               </div>
 
-              {/* 4. Display & Pagination */}
+              {/* 4. Grid Columns (5 to 8 items per row) */}
+              {onGridColumnsChange && (
+                <div className="pt-6 border-t border-neutral-300/70 dark:border-neutral-800 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <LayoutGrid size={13} className="text-red-600 dark:text-red-500" />
+                      <label className="text-[10px] font-mono uppercase tracking-[0.2em] font-bold text-neutral-700 dark:text-neutral-300">
+                        {t('gridColumns')}
+                      </label>
+                    </div>
+                    <span className="text-xs font-mono font-bold text-red-600 dark:text-red-400">
+                      {gridColumns} {t('itemsPerRow')}
+                    </span>
+                  </div>
+
+                  <p className="text-xs font-mono text-neutral-500 dark:text-neutral-400">
+                    {t('gridColumnsDesc')}
+                  </p>
+
+                  <div className="grid grid-cols-4 gap-2">
+                    {([5, 6, 7, 8] as GridColumns[]).map((cols) => (
+                      <button
+                        key={cols}
+                        type="button"
+                        onClick={() => onGridColumnsChange(cols)}
+                        className={`py-2 px-2 border text-xs font-mono font-bold uppercase tracking-wider transition-colors flex flex-col items-center justify-center gap-0.5 ${
+                          gridColumns === cols
+                            ? 'bg-red-600 dark:bg-red-500 text-white dark:text-neutral-950 border-red-600 dark:border-red-500 shadow-sm'
+                            : 'bg-white/40 dark:bg-neutral-900/30 border-neutral-300 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300 hover:text-neutral-950 dark:hover:text-white hover:border-neutral-400 dark:hover:border-neutral-700'
+                        }`}
+                      >
+                        <span className="text-sm">{cols}</span>
+                        <span className="text-[9px] opacity-75">{cols} cols</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* 5. Display & Pagination */}
               {onItemsPerPageChange && (
                 <div className="pt-6 border-t border-neutral-300/70 dark:border-neutral-800 space-y-3">
                   <div className="flex items-center gap-2">
                     <label className="text-[10px] font-mono uppercase tracking-[0.2em] font-bold text-neutral-700 dark:text-neutral-300">
-                      ITEMS PER PAGE
+                      {t('itemsPerPage')}
                     </label>
                   </div>
                   
@@ -286,7 +330,7 @@ export const StyleModal: React.FC<StyleModalProps> = ({
                             : 'bg-white/40 dark:bg-neutral-900/30 border-neutral-300 dark:border-neutral-800 text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white'
                         }`}
                       >
-                        {val === 'all' ? 'All' : val}
+                        {val === 'all' ? t('all') : val}
                       </button>
                     ))}
                   </div>

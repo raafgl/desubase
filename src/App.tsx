@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import Lenis from 'lenis';
-import { Manga, MangaFilter, ViewMode, MainView, ToastMessage, UiStylePreset, FontPreset } from './types';
+import { Manga, MangaFilter, ViewMode, MainView, ToastMessage, UiStylePreset, FontPreset, GridColumns } from './types';
 import { fetchAllMangas, saveManga, deleteManga, deleteAllMangas, forceSaveNow } from './services/api';
 
 import { FloatingNav } from './components/FloatingNav';
@@ -16,12 +16,14 @@ import { StyleModal } from './components/StyleModal';
 import { ExportModal } from './components/ExportModal';
 import { ImportModal } from './components/ImportModal';
 import { BackupModal } from './components/BackupModal';
+import { MaintenanceModal } from './components/MaintenanceModal';
 import { StatsModal } from './components/StatsModal';
 import { DeleteAllModal } from './components/DeleteAllModal';
 import { MangaDetailModal } from './components/MangaDetailModal';
 import { Toast } from './components/Toast';
 import { ConfirmModal } from './components/ConfirmModal';
 import { Segment } from './components/QuickNavSidebar';
+import { parseAuthorsString } from './components/AuthorsInput';
 import { useTranslation } from './context/LanguageContext';
 import { SlidersHorizontal, LayoutGrid, LayoutList, Menu } from 'lucide-react';
 
@@ -63,6 +65,19 @@ export default function App() {
     if (saved === 'all') return 'all';
     return saved ? parseInt(saved, 10) : 48; // default to 48
   });
+
+  // Grid columns per row (5 to 8)
+  const [gridColumns, setGridColumns] = useState<GridColumns>(() => {
+    const saved = localStorage.getItem('manga_db_grid_columns');
+    const num = saved ? parseInt(saved, 10) : 5;
+    return (num >= 5 && num <= 8 ? num : 5) as GridColumns;
+  });
+
+  const handleGridColumnsChange = (cols: GridColumns) => {
+    setGridColumns(cols);
+    localStorage.setItem('manga_db_grid_columns', cols.toString());
+  };
+
   const [pendingScrollKey, setPendingScrollKey] = useState<string | null>(null);
 
   // Transition Lock (Prevents clicks and hovers during view transitions)
@@ -95,6 +110,7 @@ export default function App() {
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isBackupOpen, setIsBackupOpen] = useState(false);
+  const [isMaintenanceOpen, setIsMaintenanceOpen] = useState(false);
   const [isStatsOpen, setIsStatsOpen] = useState(false);
 
   // Toast System
@@ -201,6 +217,7 @@ export default function App() {
     isAddEditOpen ||
     isStyleModalOpen ||
     isBackupOpen ||
+    isMaintenanceOpen ||
     isImportOpen ||
     isExportOpen ||
     isDeleteAllOpen ||
@@ -310,6 +327,21 @@ export default function App() {
     mangas.forEach((m) => {
       if (m.publisher && m.publisher.trim()) {
         set.add(m.publisher.trim());
+      }
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [mangas]);
+
+  // Unique individual authors from collection for autocompletion
+  const availableAuthors = useMemo(() => {
+    const set = new Set<string>();
+    mangas.forEach((m) => {
+      if (m.authors && m.authors.trim()) {
+        const parts = parseAuthorsString(m.authors);
+        parts.forEach((p) => {
+          const trimmed = p.trim();
+          if (trimmed) set.add(trimmed);
+        });
       }
     });
     return Array.from(set).sort((a, b) => a.localeCompare(b));
@@ -544,7 +576,7 @@ export default function App() {
       setSelectedManga(null);
       await loadData();
     } catch (e) {
-      showToast('Error deleting all entries', 'error');
+      showToast(t('errorDeletingAllEntries'), 'error');
     }
   };
 
@@ -579,6 +611,8 @@ export default function App() {
         activeSegmentKey={pendingScrollKey}
         mangas={mangas}
         filteredCount={filteredAndSortedMangas.length}
+        gridColumns={gridColumns}
+        onGridColumnsChange={handleGridColumnsChange}
       />
       
       <RightRailControls
@@ -592,6 +626,7 @@ export default function App() {
         onOpenExport={() => setIsExportOpen(true)}
         onOpenImport={() => setIsImportOpen(true)}
         onOpenBackup={() => setIsBackupOpen(true)}
+        onOpenMaintenance={() => setIsMaintenanceOpen(true)}
         onOpenStats={() => setIsStatsOpen(true)}
         onOpenStyle={() => setIsStyleModalOpen(true)}
         onOpenDeleteAll={() => setIsDeleteAllOpen(true)}
@@ -678,6 +713,7 @@ export default function App() {
                   onSave={handleSaveFromAddView}
                   onCancel={() => setMainView('database')}
                   existingPublishers={availablePublishers}
+                  existingAuthors={availableAuthors}
                 />
               ) : mainView === 'search' ? (
                 /* VIEW 2: "Search" (Modular Alphabetical Search View) */
@@ -689,6 +725,7 @@ export default function App() {
                   onEdit={handleOpenEdit}
                   onDelete={handleDeleteManga}
                   onOpenAdd={() => setMainView('add')}
+                  gridColumns={gridColumns}
                 />
               ) : viewMode === 'grid' ? (
                 /* VIEW 3: "Database" (Main Collection Grid/List View) */
@@ -705,6 +742,7 @@ export default function App() {
                   onResetFilter={handleResetFilter}
                   isFiltered={Boolean(filter.searchQuery || filter.selectedDemography || filter.selectedPublisher || filter.sortField !== 'score' || filter.sortOrder !== 'desc')}
                   itemsPerPage={itemsPerPage}
+                  gridColumns={gridColumns}
                 />
               ) : (
                 <MangaList
@@ -757,6 +795,8 @@ export default function App() {
           localStorage.setItem('manga_db_items_per_page', val.toString());
           setCurrentPage(1);
         }}
+        gridColumns={gridColumns}
+        onGridColumnsChange={handleGridColumnsChange}
       />
 
       {/* 4. Delete Everything Modal */}
@@ -777,6 +817,7 @@ export default function App() {
         }}
         onSave={handleSaveManga}
         existingPublishers={availablePublishers}
+        existingAuthors={availableAuthors}
       />
 
       {/* 6. Export Modal */}
@@ -798,6 +839,13 @@ export default function App() {
         isOpen={isBackupOpen}
         onClose={() => setIsBackupOpen(false)}
         onRestored={loadData}
+      />
+
+      {/* 8b. Database Maintenance Modal */}
+      <MaintenanceModal
+        isOpen={isMaintenanceOpen}
+        onClose={() => setIsMaintenanceOpen(false)}
+        onUpdated={loadData}
       />
 
       {/* 9. Single Manga Delete Confirm Modal */}

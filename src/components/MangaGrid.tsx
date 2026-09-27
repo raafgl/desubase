@@ -1,9 +1,10 @@
 import React, { useState, useMemo } from 'react';
-import { Manga, SortField } from '../types';
+import { Manga, SortField, GridColumns } from '../types';
 import { MangaCard } from './MangaCard';
 import { motion, AnimatePresence } from 'motion/react';
 import { useTranslation } from '../context/LanguageContext';
 import { ChevronDown, ChevronUp, Layers } from 'lucide-react';
+import { getMangaCategoryKeyAndLabel, getCategoryTotals } from '../utils/categoryUtils';
 
 interface MangaGridProps {
   mangas: Manga[];
@@ -17,6 +18,7 @@ interface MangaGridProps {
   currentPage?: number;
   setCurrentPage?: (page: number | ((prev: number) => number)) => void;
   itemsPerPage?: number | 'all';
+  gridColumns?: GridColumns;
 }
 
 const CollapsibleGridSection: React.FC<{ 
@@ -95,7 +97,8 @@ export const MangaGrid = React.memo<MangaGridProps>(({
   isFiltered = false,
   currentPage: propCurrentPage,
   setCurrentPage: propSetCurrentPage,
-  itemsPerPage = 50 as number | 'all'
+  itemsPerPage = 50 as number | 'all',
+  gridColumns = 5
 }) => {
   const { t } = useTranslation();
   const [internalPage, setInternalPage] = useState(1);
@@ -106,52 +109,20 @@ export const MangaGrid = React.memo<MangaGridProps>(({
   const currentMangas = itemsPerPage === 'all' ? mangas : mangas.slice(startIndex, startIndex + itemsPerPage);
 
   const groupedSections = useMemo(() => {
-    const groupsMap = new Map<string, { label: string; mangas: Manga[] }>();
+    // 1. Calculate total entries per category across the entire filtered manga list
+    const totalsMap = getCategoryTotals(mangas, sortField);
+
+    // 2. Group the items for the current page
+    const groupsMap = new Map<string, { label: string; mangas: Manga[]; totalCount: number }>();
     currentMangas.forEach((manga) => {
-      let key = '';
-      let label = '';
-      if (sortField === 'readingYear') {
-        const year = manga.readingYear || 'Unknown';
-        key = `section-year-${year}`;
-        label = `${year}`;
-      } else if (sortField === 'score') {
-        const scoreInt = Math.round(manga.score || 0);
-        key = `section-score-${scoreInt}`;
-        label = `${scoreInt}`;
-      } else if (sortField === 'volumes') {
-        const vols = manga.volumes || 1;
-        if (vols <= 5) key = 'section-vols-1-5', label = '1-5';
-        else if (vols <= 10) key = 'section-vols-6-10', label = '6-10';
-        else if (vols <= 20) key = 'section-vols-11-20', label = '11-20';
-        else if (vols <= 30) key = 'section-vols-21-30', label = '21-30';
-        else if (vols <= 40) key = 'section-vols-31-40', label = '31-40';
-        else if (vols <= 50) key = 'section-vols-41-50', label = '41-50';
-        else key = 'section-vols-50plus', label = '+50';
-      } else if (sortField === 'title') {
-        const firstLetter = (manga.title || '').trim().charAt(0).toUpperCase();
-        const isAlpha = /[A-Z]/.test(firstLetter);
-        const letter = isAlpha ? firstLetter : '#';
-        key = `section-letter-${letter}`;
-        label = letter;
-      } else if (sortField === 'demography') {
-        const demo = (manga.demography || 'Unknown').trim();
-        key = `section-demo-${demo.toLowerCase()}`;
-        label = demo.charAt(0).toUpperCase() + demo.slice(1).toLowerCase();
-      } else if (sortField === 'publisher') {
-        const rawPub = (manga.publisher || 'Unknown').trim();
-        key = `section-pub-${rawPub.toLowerCase().replace(/[^a-z0-9]/g, '-')}`;
-        if (rawPub === rawPub.toUpperCase() && rawPub.length > 3) {
-          label = rawPub.charAt(0).toUpperCase() + rawPub.slice(1).toLowerCase();
-        } else {
-          label = rawPub.charAt(0).toUpperCase() + rawPub.slice(1);
-        }
-      } else {
-        key = 'section-all';
-        label = 'Archive';
-      }
+      const { key, label } = getMangaCategoryKeyAndLabel(manga, sortField);
 
       if (!groupsMap.has(key)) {
-        groupsMap.set(key, { label, mangas: [] });
+        groupsMap.set(key, { 
+          label, 
+          mangas: [], 
+          totalCount: totalsMap.get(key) || 0 
+        });
       }
       groupsMap.get(key)!.mangas.push(manga);
     });
@@ -159,9 +130,10 @@ export const MangaGrid = React.memo<MangaGridProps>(({
     return Array.from(groupsMap.entries()).map(([key, value]) => ({
       key,
       label: value.label,
-      mangas: value.mangas
+      mangas: value.mangas,
+      totalCount: value.totalCount
     }));
-  }, [currentMangas, sortField]);
+  }, [mangas, currentMangas, sortField]);
 
   if (mangas.length === 0) {
     return (
@@ -213,12 +185,12 @@ export const MangaGrid = React.memo<MangaGridProps>(({
             key={section.key} 
             id={section.key} 
             label={section.label} 
-            count={section.mangas.length}
+            count={section.totalCount}
             isFirst={idx === 0}
             isLast={idx === groupedSections.length - 1}
             headerDelayMs={headerDelayMs}
           >
-          <div className="series-grid-container grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-x-5 gap-y-12 sm:gap-y-16">
+          <div className={`series-grid-container manga-grid-cols-${gridColumns} gap-x-5 gap-y-12 sm:gap-y-16`}>
             {section.mangas.map((manga) => {
               const cardIdx = globalCardIdx++;
               return (

@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Search, X, Plus, Star } from 'lucide-react';
 import { useTranslation } from '../context/LanguageContext';
-import { Manga, ViewMode } from '../types';
+import { Manga, ViewMode, GridColumns } from '../types';
 import { MangaCard } from './MangaCard';
 import { MangaCover } from './MangaCover';
 
@@ -13,6 +13,7 @@ interface SearchViewProps {
   onEdit: (manga: Manga) => void;
   onDelete: (manga: Manga) => void;
   onOpenAdd: () => void;
+  gridColumns?: GridColumns;
 }
 
 export const SearchView: React.FC<SearchViewProps> = ({
@@ -21,7 +22,8 @@ export const SearchView: React.FC<SearchViewProps> = ({
   onSelect,
   onEdit,
   onDelete,
-  onOpenAdd
+  onOpenAdd,
+  gridColumns = 5
 }) => {
   const { t } = useTranslation();
   const [searchQuery, setSearchQuery] = useState('');
@@ -164,7 +166,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
               initial={{ opacity: 1 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0, transition: { duration: 0.15 } }}
-              className={`series-grid-container grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-6 gap-y-12 sm:gap-y-16 ${isTransitioning ? 'pointer-events-none select-none' : ''}`}
+              className={`series-grid-container manga-grid-cols-${gridColumns} gap-x-6 gap-y-12 sm:gap-y-16 ${isTransitioning ? 'pointer-events-none select-none' : ''}`}
             >
               {alphabeticalMangas.map((manga, idx) => (
                 <MangaCard

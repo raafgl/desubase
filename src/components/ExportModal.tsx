@@ -2,8 +2,8 @@ import { useTranslation } from '../context/LanguageContext';
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Manga } from '../types';
-import { X, FileSpreadsheet, FileCode, FileText, Download, Loader2 } from 'lucide-react';
-import { exportToJSON, exportToCSV, exportToExcel } from '../utils/exportUtils';
+import { X, FileSpreadsheet, FileCode, FileText, Download, Loader2, Files } from 'lucide-react';
+import { exportToJSON, exportToCSV, exportToExcel, exportAllFormats } from '../utils/exportUtils';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 
 interface ExportContentProps {
@@ -13,7 +13,7 @@ interface ExportContentProps {
 
 export const ExportContent: React.FC<ExportContentProps> = ({ mangas, onExported }) => {
   const { t } = useTranslation();
-  const [exporting, setExporting] = useState<'excel' | 'csv' | 'json' | null>(null);
+  const [exporting, setExporting] = useState<'excel' | 'csv' | 'json' | 'all' | null>(null);
 
   const handleExport = (type: 'excel' | 'csv' | 'json', exportFn: (m: Manga[]) => void) => {
     if (exporting) return;
@@ -26,6 +26,17 @@ export const ExportContent: React.FC<ExportContentProps> = ({ mangas, onExported
         setExporting(null);
       }
     }, 150);
+  };
+
+  const handleExportAll = async () => {
+    if (exporting) return;
+    setExporting('all');
+    try {
+      await exportAllFormats(mangas);
+      onExported?.();
+    } finally {
+      setExporting(null);
+    }
   };
 
   return (
@@ -98,7 +109,7 @@ export const ExportContent: React.FC<ExportContentProps> = ({ mangas, onExported
               </div>
               <div>
                 <p className="text-sm font-bold uppercase tracking-wide text-neutral-900 dark:text-neutral-100 group-hover:text-red-600 dark:group-hover:text-red-500 transition-colors">
-                  {exporting === 'json' ? 'Generando JSON (.json)...' : 'JSON Backup (.json)'}
+                  {exporting === 'json' ? t('generatingJson') : t('jsonBackupFormat')}
                 </p>
                 <p className="text-xs text-neutral-500 dark:text-neutral-400 font-mono mt-0.5">{t('jsonDesc')}</p>
               </div>
@@ -107,12 +118,36 @@ export const ExportContent: React.FC<ExportContentProps> = ({ mangas, onExported
               {exporting === 'json' ? '...' : <>{t('downloadFormat')} &rarr;</>}
             </span>
           </button>
+
+          <button 
+            type="button"
+            disabled={exporting !== null}
+            onClick={handleExportAll} 
+            className={`group flex items-center justify-between p-4 border border-neutral-300 dark:border-neutral-800 bg-white/40 dark:bg-neutral-900/30 transition-colors text-left ${
+              exporting !== null ? 'opacity-60 cursor-not-allowed' : 'hover:border-neutral-900 dark:hover:border-neutral-100 cursor-pointer'
+            }`}
+          >
+            <div className="flex items-center gap-3.5">
+              <div className="p-2.5 border border-purple-500/30 bg-purple-500/10 text-purple-600 dark:text-purple-400">
+                {exporting === 'all' ? <Loader2 size={20} className="animate-spin text-purple-600 dark:text-purple-400" /> : <Files size={20} />}
+              </div>
+              <div>
+                <p className="text-sm font-bold uppercase tracking-wide text-neutral-900 dark:text-neutral-100 group-hover:text-red-600 dark:group-hover:text-red-500 transition-colors">
+                  {exporting === 'all' ? t('generatingAll') : t('allFormatsTitle')}
+                </p>
+                <p className="text-xs text-neutral-500 dark:text-neutral-400 font-mono mt-0.5">{t('allFormatsDesc')}</p>
+              </div>
+            </div>
+            <span className="text-xs font-mono uppercase tracking-wider text-red-600 dark:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity font-bold">
+              {exporting === 'all' ? '...' : <>{t('downloadFormat')} &rarr;</>}
+            </span>
+          </button>
         </div>
       </div>
 
       <div className="pt-6 border-t border-neutral-300/70 dark:border-neutral-800">
         <p className="text-xs font-mono text-neutral-500 dark:text-neutral-400 text-center">
-          All exports include complete series metadata, score ratings, reading years, and volume counts.
+          {t('exportsFooterInfo')}
         </p>
       </div>
     </div>

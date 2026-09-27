@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { SlidersHorizontal, LayoutGrid, LayoutList, X, ChevronDown, ArrowUp, ArrowDown, ArrowUpDown, Users, Library, Search } from 'lucide-react';
-import { ViewMode, MangaFilter, SortField, Manga } from '../types';
+import { ViewMode, MangaFilter, SortField, Manga, GridColumns } from '../types';
 import { Segment } from './QuickNavSidebar';
 import { useTranslation } from '../context/LanguageContext';
 
@@ -22,6 +22,8 @@ interface LeftRailControlsProps {
   isFilterDisabled?: boolean;
   isViewModeDisabled?: boolean;
   showFilterInfo?: boolean;
+  gridColumns?: GridColumns;
+  onGridColumnsChange?: (cols: GridColumns) => void;
 }
 
 const SORT_FIELDS: { id: SortField; labelKey: string }[] = [
@@ -51,7 +53,9 @@ export const LeftRailControls: React.FC<LeftRailControlsProps> = ({
   filteredCount,
   isFilterDisabled = false,
   isViewModeDisabled = false,
-  showFilterInfo = true
+  showFilterInfo = true,
+  gridColumns = 5,
+  onGridColumnsChange
 }) => {
   const { t } = useTranslation();
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
@@ -291,6 +295,39 @@ export const LeftRailControls: React.FC<LeftRailControlsProps> = ({
                 )}
               </div>
             </div>
+
+            {/* Grid Columns Switcher (5 - 8 cols) when in grid mode */}
+            {viewMode === 'grid' && onGridColumnsChange && (
+              <div className="p-4 border-b border-neutral-300 dark:border-neutral-800 shrink-0 bg-white/20 dark:bg-neutral-900/20">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-2">
+                    <LayoutGrid size={13} className="text-red-600 dark:text-red-500" />
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-900 dark:text-white">
+                      {t('gridColumns')}
+                    </span>
+                  </div>
+                  <span className="text-[11px] font-mono font-bold text-red-600 dark:text-red-400">
+                    {gridColumns} {t('itemsPerRow')}
+                  </span>
+                </div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {([5, 6, 7, 8] as GridColumns[]).map((cols) => (
+                    <button
+                      key={cols}
+                      type="button"
+                      onClick={() => onGridColumnsChange(cols)}
+                      className={`py-1.5 border text-xs font-mono font-bold uppercase tracking-wider transition-colors flex items-center justify-center ${
+                        gridColumns === cols
+                          ? 'bg-red-600 dark:bg-red-500 text-white dark:text-neutral-950 border-red-600 dark:border-red-500'
+                          : 'bg-white/40 dark:bg-neutral-900/30 border-neutral-300 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300 hover:text-neutral-950 dark:hover:text-white'
+                      }`}
+                    >
+                      {cols}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="flex flex-col flex-1">
               {/* Accordion: Sort By */}

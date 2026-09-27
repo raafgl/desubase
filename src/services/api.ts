@@ -44,6 +44,78 @@ export async function deleteAllMangas(): Promise<boolean> {
   return true;
 }
 
+export async function checkUnnormalizedAuthorsCount(): Promise<{
+  count: number;
+  examples: { title: string; current: string; proposed: string }[];
+}> {
+  try {
+    const mangas = await db.mangas.toArray();
+    const separatorRegex = /(?:[,;\/&]|\s+(?:y|e|and|&)\s+)/i;
+    const examples: { title: string; current: string; proposed: string }[] = [];
+
+    for (const m of mangas) {
+      if (!m.authors) continue;
+      const raw = m.authors.trim();
+      const parts = raw
+        .split(separatorRegex)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const normalized = parts.join(', ');
+      if (normalized && normalized !== raw) {
+        examples.push({
+          title: m.title,
+          current: raw,
+          proposed: normalized
+        });
+      }
+    }
+
+    return { count: examples.length, examples };
+  } catch (err) {
+    return { count: 0, examples: [] };
+  }
+}
+
+export async function normalizeAuthorsInDatabase(): Promise<{
+  updatedCount: number;
+  affectedTitles: string[];
+}> {
+  try {
+    const mangas = await db.mangas.toArray();
+    const toUpdate: Manga[] = [];
+    const affectedTitles: string[] = [];
+    const separatorRegex = /(?:[,;\/&]|\s+(?:y|e|and|&)\s+)/i;
+
+    for (const m of mangas) {
+      if (!m.authors) continue;
+      const raw = m.authors.trim();
+      const parts = raw
+        .split(separatorRegex)
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      const normalized = parts.join(', ');
+      if (normalized && normalized !== raw) {
+        toUpdate.push({
+          ...m,
+          authors: normalized,
+          updatedAt: new Date().toISOString()
+        });
+        affectedTitles.push(m.title);
+      }
+    }
+
+    if (toUpdate.length > 0) {
+      await db.mangas.bulkPut(toUpdate);
+    }
+
+    return { updatedCount: toUpdate.length, affectedTitles };
+  } catch (err) {
+    console.error("Error normalizing authors in database", err);
+    return { updatedCount: 0, affectedTitles: [] };
+  }
+}
+
 export async function saveManga(manga: Partial<Manga>): Promise<Manga> {
   const fullManga: Manga = {
     id: manga.id || ('manga_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6)),

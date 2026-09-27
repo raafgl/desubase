@@ -2,7 +2,11 @@ import { useTranslation } from '../context/LanguageContext';
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Plus, Database, RotateCcw } from 'lucide-react';
-import { fetchBackupsList, createServerBackup, restoreServerBackup } from '../services/api';
+import { 
+  fetchBackupsList, 
+  createServerBackup, 
+  restoreServerBackup 
+} from '../services/api';
 import { BackupItem } from '../types';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 
@@ -51,7 +55,7 @@ export const BackupContent: React.FC<BackupContentProps> = ({ onRestored, onDone
             <span className="text-[10px] font-mono uppercase tracking-[0.2em] font-bold text-neutral-700 dark:text-neutral-300">
               {t('localSnapshots')}
             </span>
-            <p className="text-xs font-mono text-neutral-500 dark:text-neutral-400 mt-0.5">Automated and manual database snapshots stored locally.</p>
+            <p className="text-xs font-mono text-neutral-500 dark:text-neutral-400 mt-0.5">{t('backupDesc')}</p>
           </div>
           <button 
             type="button"
@@ -69,7 +73,6 @@ export const BackupContent: React.FC<BackupContentProps> = ({ onRestored, onDone
             <div className="flex flex-col items-center justify-center p-8 border border-dashed border-neutral-300 dark:border-neutral-800 text-center text-neutral-400">
               <Database size={28} className="mb-2 opacity-40 text-red-600 dark:text-red-500" />
               <p className="text-xs font-bold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">{t('noSnapshotsAvailable')}</p>
-              <p className="text-xs font-mono mt-1 text-neutral-500">Click "Create Snapshot" above to generate a new backup point.</p>
             </div>
           ) : (
             backups.map(bk => (
@@ -99,7 +102,7 @@ export const BackupContent: React.FC<BackupContentProps> = ({ onRestored, onDone
 
       <div className="pt-6 border-t border-neutral-300/70 dark:border-neutral-800">
         <p className="text-xs font-mono text-neutral-500 dark:text-neutral-400 text-center">
-          Restoring a snapshot safely updates your collection to match the exact point in time.
+          {t('restoreFooterInfo')}
         </p>
       </div>
     </div>

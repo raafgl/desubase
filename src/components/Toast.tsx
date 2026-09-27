@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
 import { ToastMessage } from '../types';
+import { useTranslation } from '../context/LanguageContext';
 
 interface ToastProps {
   toast: ToastMessage | null;
@@ -9,6 +10,7 @@ interface ToastProps {
 }
 
 export const Toast: React.FC<ToastProps> = ({ toast, onClose }) => {
+  const { t } = useTranslation();
   useEffect(() => {
     if (toast) {
       const timer = setTimeout(() => {
@@ -54,7 +56,7 @@ export const Toast: React.FC<ToastProps> = ({ toast, onClose }) => {
               type="button"
               onClick={onClose}
               className="p-1 text-neutral-400 dark:text-neutral-500 hover:text-white dark:hover:text-black hover:bg-white/10 dark:hover:bg-black/10 transition-colors"
-              title="Dismiss"
+              title={t('dismiss')}
             >
               <X size={14} />
             </button>

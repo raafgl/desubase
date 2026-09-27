@@ -114,7 +114,7 @@ export const DeleteAllModal: React.FC<DeleteAllModalProps> = ({
                 {isDeleting ? (
                   <>
                     <Loader2 size={13} className="animate-spin" />
-                    <span>Borrando...</span>
+                    <span>{t('deleting')}</span>
                   </>
                 ) : (
                   <>

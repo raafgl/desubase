@@ -33,6 +33,8 @@ export interface Manga {
 
 export type ViewMode = 'grid' | 'list';
 
+export type GridColumns = 5 | 6 | 7 | 8;
+
 export type MainView = 'add' | 'database' | 'search';
 
 export type SortField = 'score' | 'title' | 'readingYear' | 'volumes' | 'demography' | 'publisher';

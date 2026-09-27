@@ -11,7 +11,7 @@ import {
   Save,
   Menu
 } from 'lucide-react';
-import { MainView, ViewMode, MangaFilter } from '../types';
+import { MainView, ViewMode, MangaFilter, GridColumns } from '../types';
 
 interface HeaderProps {
   mainView: MainView;
@@ -24,6 +24,8 @@ interface HeaderProps {
   filter: MangaFilter;
   filteredCount: number;
   totalCount: number;
+  gridColumns?: GridColumns;
+  onGridColumnsChange?: (cols: GridColumns) => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -36,7 +38,9 @@ export const Header: React.FC<HeaderProps> = ({
   onForceSave,
   filter,
   filteredCount,
-  totalCount
+  totalCount,
+  gridColumns = 5,
+  onGridColumnsChange
 }) => {
   const { t } = useTranslation();
 
@@ -87,6 +91,29 @@ export const Header: React.FC<HeaderProps> = ({
                 {viewMode === 'grid' ? t('grid').toUpperCase() : t('list').toUpperCase()}
               </span>
             </button>
+
+            {/* 3. Quick Grid Columns Selector (5 to 8 cols) */}
+            {viewMode === 'grid' && onGridColumnsChange && (
+              <div 
+                className="hidden lg:flex items-center border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 rounded-none p-0.5"
+                title={`${t('gridColumns')}: ${gridColumns} ${t('itemsPerRow')}`}
+              >
+                {([5, 6, 7, 8] as GridColumns[]).map((cols) => (
+                  <button
+                    key={cols}
+                    type="button"
+                    onClick={() => onGridColumnsChange(cols)}
+                    className={`px-2 py-1 text-[10px] font-mono font-bold transition-colors ${
+                      gridColumns === cols
+                        ? 'bg-red-600 dark:bg-red-500 text-white dark:text-neutral-950'
+                        : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white'
+                    }`}
+                  >
+                    {cols}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* =========================================

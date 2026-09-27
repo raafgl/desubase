@@ -172,7 +172,7 @@ export const QuickNavSidebar: React.FC<QuickNavSidebarProps> = ({
           <div 
             onClick={() => setIsCollapsed(false)}
             className="flex flex-col gap-1.5 px-1 py-2 items-center cursor-pointer select-none"
-            title="Click to expand segments"
+            title={t('expandNavigation')}
           >
             <span className="text-red-600 dark:text-red-500">{getSortIcon()}</span>
             <div className="w-1 h-8 bg-neutral-300 dark:bg-neutral-700 rounded-full my-1" />

@@ -75,7 +75,7 @@ export const MangaDetailModal: React.FC<MangaDetailModalProps> = ({
                 <div>
                   {/* Title & Score Row */}
                   <div className="space-y-3 mb-6">
-                    <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100 uppercase break-words leading-[1.05]">
+                    <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100 break-words leading-[1.05]">
                       {manga.title}
                     </h1>
 

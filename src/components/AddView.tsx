@@ -4,14 +4,22 @@ import { motion } from 'motion/react';
 import { Save, Upload, Image as ImageIcon, Link as LinkIcon, Trash2, AlertCircle } from 'lucide-react';
 import { useTranslation } from '../context/LanguageContext';
 import { Manga } from '../types';
+import { PublisherCombobox } from './PublisherCombobox';
+import { AuthorsInput } from './AuthorsInput';
 
 interface AddViewProps {
   onSave: (mangaData: Partial<Manga>) => Promise<void>;
   onCancel: () => void;
   existingPublishers?: string[];
+  existingAuthors?: string[];
 }
 
-export const AddView: React.FC<AddViewProps> = ({ onSave, onCancel, existingPublishers = [] }) => {
+export const AddView: React.FC<AddViewProps> = ({ 
+  onSave, 
+  onCancel, 
+  existingPublishers = [],
+  existingAuthors = [] 
+}) => {
   const { t } = useTranslation();
   const [title, setTitle] = useState('');
   const [authors, setAuthors] = useState('');
@@ -50,15 +58,27 @@ export const AddView: React.FC<AddViewProps> = ({ onSave, onCancel, existingPubl
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) {
-      setValidationError('Please provide a Title.');
+      setValidationError(t('titleRequired'));
       return;
     }
     if (!authors.trim()) {
-      setValidationError('Please provide the Author(s).');
+      setValidationError(t('authorsRequired'));
       return;
     }
-    if (!volumes || parseInt(volumes) < 1) {
-      setValidationError('Please enter a valid volume count.');
+    if (!volumes || parseInt(volumes, 10) < 1) {
+      setValidationError(t('volumesRequired'));
+      return;
+    }
+
+    const yr = parseInt(readingYear, 10);
+    const maxYear = new Date().getFullYear() + 10;
+    if (!readingYear || readingYear.length !== 4 || isNaN(yr) || yr < 1900 || yr > maxYear) {
+      setValidationError(t('invalidReadingYear'));
+      return;
+    }
+
+    if (!publisher.trim()) {
+      setValidationError(t('publisherRequired'));
       return;
     }
 
@@ -68,11 +88,11 @@ export const AddView: React.FC<AddViewProps> = ({ onSave, onCancel, existingPubl
       await onSave({
         title: title.trim(),
         authors: authors.trim(),
-        volumes: parseInt(volumes) || 1,
-        readingYear: parseInt(readingYear) || new Date().getFullYear(),
+        volumes: parseInt(volumes, 10) || 1,
+        readingYear: yr,
         score,
         demography: demography || 'Seinen',
-        publisher: publisher.trim() || 'N/A',
+        publisher: publisher.trim(),
         notes: notes.trim(),
         coverImage
       });
@@ -228,7 +248,7 @@ export const AddView: React.FC<AddViewProps> = ({ onSave, onCancel, existingPubl
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="w-full bg-transparent border-b border-neutral-300 dark:border-neutral-700 pb-2 text-3xl sm:text-4xl md:text-5xl font-light focus:outline-none focus:border-red-600 dark:focus:border-red-500 transition-colors placeholder-neutral-400 dark:placeholder-neutral-500 rounded-none text-red-600 dark:text-red-500 uppercase tracking-tighter"
+                className="w-full bg-transparent border-b border-neutral-300 dark:border-neutral-700 pb-2 text-3xl sm:text-4xl md:text-5xl font-light focus:outline-none focus:border-red-600 dark:focus:border-red-500 transition-colors placeholder-neutral-400 dark:placeholder-neutral-500 rounded-none text-red-600 dark:text-red-500 tracking-tighter"
                 placeholder="..."
               />
             </div>
@@ -238,13 +258,11 @@ export const AddView: React.FC<AddViewProps> = ({ onSave, onCancel, existingPubl
               <label className="block text-[10px] font-mono uppercase tracking-[0.2em] opacity-40 mb-2">
                 {t('authors')} *
               </label>
-              <input
+              <AuthorsInput
                 required
-                type="text"
                 value={authors}
-                onChange={(e) => setAuthors(e.target.value)}
-                className="w-full bg-transparent border-b border-neutral-300 dark:border-neutral-700 pb-2 text-xl sm:text-2xl md:text-3xl font-light focus:outline-none focus:border-red-600 dark:focus:border-red-500 transition-colors placeholder-neutral-400 dark:placeholder-neutral-500 rounded-none text-neutral-900 dark:text-white"
-                placeholder="..."
+                onChange={setAuthors}
+                existingAuthors={existingAuthors}
               />
             </div>
 
@@ -266,18 +284,67 @@ export const AddView: React.FC<AddViewProps> = ({ onSave, onCancel, existingPubl
               </div>
 
               <div>
-                <label className="block text-[10px] font-mono uppercase tracking-[0.2em] opacity-40 mb-2">
-                  {t('readingYear')} *
-                </label>
-                <input
-                  required
-                  type="text"
-                  inputMode="numeric"
-                  value={readingYear}
-                  onChange={(e) => setReadingYear(e.target.value.replace(/\D/g, ''))}
-                  className="w-full bg-transparent border-b border-neutral-300 dark:border-neutral-700 pb-2 text-2xl font-light focus:outline-none focus:border-red-600 dark:focus:border-red-500 transition-colors rounded-none tabular-nums text-neutral-900 dark:text-white"
-                  placeholder={new Date().getFullYear().toString()}
-                />
+                <div className="flex items-center justify-between mb-2">
+                  <label className="block text-[10px] font-mono uppercase tracking-[0.2em] opacity-40">
+                    {t('readingYear')} *
+                  </label>
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    onClick={() => setReadingYear(new Date().getFullYear().toString())}
+                    className="text-[10px] font-mono uppercase tracking-wider text-neutral-500 hover:text-red-600 dark:hover:text-red-400 transition-colors cursor-pointer"
+                  >
+                    {t('currentYear')} ({new Date().getFullYear()})
+                  </button>
+                </div>
+                <div className="relative flex items-center">
+                  <input
+                    required
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]{4}"
+                    maxLength={4}
+                    value={readingYear}
+                    onChange={(e) => setReadingYear(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                    className="w-full bg-transparent border-b border-neutral-300 dark:border-neutral-700 pb-2 pr-14 text-2xl font-light focus:outline-none focus:border-red-600 dark:focus:border-red-500 transition-colors rounded-none tabular-nums text-neutral-900 dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500"
+                    placeholder={new Date().getFullYear().toString()}
+                  />
+                  <div className="absolute right-0 bottom-2.5 flex items-center gap-1 text-neutral-400">
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      onClick={() => {
+                        const current = parseInt(readingYear, 10) || new Date().getFullYear();
+                        setReadingYear(Math.max(1900, current - 1).toString());
+                      }}
+                      className="w-6 h-6 flex items-center justify-center hover:text-neutral-900 dark:hover:text-white border border-neutral-300 dark:border-neutral-700 hover:border-neutral-400 text-xs font-mono transition-colors"
+                      title={t('previousYear')}
+                    >
+                      -
+                    </button>
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      onClick={() => {
+                        const current = parseInt(readingYear, 10) || new Date().getFullYear();
+                        setReadingYear((current + 1).toString());
+                      }}
+                      className="w-6 h-6 flex items-center justify-center hover:text-neutral-900 dark:hover:text-white border border-neutral-300 dark:border-neutral-700 hover:border-neutral-400 text-xs font-mono transition-colors"
+                      title={t('nextYear')}
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+                <div className="min-h-[18px] mt-1 text-[10px] font-mono text-neutral-400 dark:text-neutral-500">
+                  {readingYear.length === 4 ? (
+                    <span className="text-emerald-600 dark:text-emerald-400">
+                      ✓ {readingYear}
+                    </span>
+                  ) : (
+                    <span>{t('yearFormatPrompt')}</span>
+                  )}
+                </div>
               </div>
 
               <div>
@@ -295,6 +362,7 @@ export const AddView: React.FC<AddViewProps> = ({ onSave, onCancel, existingPubl
                     </option>
                   ))}
                 </select>
+                <div className="min-h-[18px] mt-1" />
               </div>
             </div>
 
@@ -322,22 +390,13 @@ export const AddView: React.FC<AddViewProps> = ({ onSave, onCancel, existingPubl
                 <label className="block text-[10px] font-mono uppercase tracking-[0.2em] opacity-40 mb-2">
                   {t('publisher')} *
                 </label>
-                <input
+                <PublisherCombobox
                   required
-                  type="text"
-                  list="addview-publisher-list"
                   value={publisher}
-                  onChange={(e) => setPublisher(e.target.value)}
-                  className="w-full bg-transparent border-b border-neutral-300 dark:border-neutral-700 pb-2 text-xl sm:text-2xl font-light focus:outline-none focus:border-red-600 dark:focus:border-red-500 transition-colors rounded-none text-neutral-900 dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500"
+                  onChange={setPublisher}
+                  existingPublishers={existingPublishers}
                   placeholder="..."
                 />
-                {existingPublishers.length > 0 && (
-                  <datalist id="addview-publisher-list">
-                    {existingPublishers.map((pub) => (
-                      <option key={pub} value={pub} />
-                    ))}
-                  </datalist>
-                )}
               </div>
             </div>
 

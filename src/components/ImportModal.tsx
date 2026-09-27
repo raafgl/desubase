@@ -134,7 +134,7 @@ export const ImportContent: React.FC<ImportContentProps> = ({ onImportComplete, 
             {isLoading ? (t('processingFile') || 'Procesando archivo...') : t('selectOrUploadFile')}
           </p>
           <p className="text-xs font-mono text-neutral-500 dark:text-neutral-400 mt-0.5">
-            {isLoading ? 'Comprobando y validando registros...' : t('supportsFormats')}
+            {isLoading ? t('validatingRecords') : t('supportsFormats')}
           </p>
         </div>
 
