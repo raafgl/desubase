@@ -48,11 +48,20 @@ export const BackupContent: React.FC<BackupContentProps> = ({ onRestored, onDone
     }
   };
 
+  // Inline two-step confirmation (window.confirm blocks the UI and is
+  // silently refused inside sandboxed/embedded contexts).
+  const [pendingRestore, setPendingRestore] = useState<string | null>(null);
+  const [isRestoring, setIsRestoring] = useState(false);
+
   const handleRestore = async (fileName: string) => {
-    if (confirm(t('confirmRestore'))) {
+    setIsRestoring(true);
+    try {
       await restoreServerBackup(fileName);
       onRestored();
       onDone?.();
+    } finally {
+      setIsRestoring(false);
+      setPendingRestore(null);
     }
   };
 
@@ -93,16 +102,42 @@ export const BackupContent: React.FC<BackupContentProps> = ({ onRestored, onDone
                   <p className="text-sm font-bold text-[#fffcef] font-mono">{new Date(bk.createdAt).toLocaleString()}</p>
                   <p className="text-xs font-mono text-[#fffcef]/75 mt-0.5">{bk.itemCount} {t('entriesCount')} ({bk.fileName})</p>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button 
-                    type="button"
-                    onClick={() => handleRestore(bk.fileName)} 
-                    className="flex items-center gap-1.5 px-3.5 py-1.5 border border-[#fffcef]/50 bg-black/20 hover:bg-[#fffcef]/20 text-[#fffcef] font-mono text-xs font-bold uppercase tracking-[0.15em] transition-colors active:scale-95"
-                  >
-                    <RotateCcw size={12} />
-                    <span>{t('restore')}</span>
-                  </button>
-                </div>
+                {pendingRestore === bk.fileName ? (
+                  <div className="flex flex-col sm:items-end gap-2 sm:max-w-[55%]" role="alertdialog" aria-label={t('restore')}>
+                    <p className="text-xs font-mono text-[#fffcef] sm:text-right">{t('confirmRestore')}</p>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setPendingRestore(null)}
+                        disabled={isRestoring}
+                        className="px-3.5 py-1.5 border border-[#fffcef]/50 bg-transparent hover:bg-[#fffcef]/20 text-[#fffcef] font-mono text-xs font-bold uppercase tracking-[0.15em] transition-colors active:scale-95 disabled:opacity-50"
+                      >
+                        {t('cancel')}
+                      </button>
+                      <button
+                        type="button"
+                        autoFocus
+                        onClick={() => handleRestore(bk.fileName)}
+                        disabled={isRestoring}
+                        className={`flex items-center gap-1.5 px-3.5 py-1.5 border border-[#fffcef] bg-[#fffcef] ${sectionActiveTextColor} font-mono text-xs font-bold uppercase tracking-[0.15em] hover:bg-[#fffcef]/90 transition-opacity active:scale-95 disabled:opacity-50`}
+                      >
+                        <RotateCcw size={12} className={isRestoring ? 'animate-spin' : ''} />
+                        <span>{t('restore')}</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setPendingRestore(bk.fileName)}
+                      className="flex items-center gap-1.5 px-3.5 py-1.5 border border-[#fffcef]/50 bg-black/20 hover:bg-[#fffcef]/20 text-[#fffcef] font-mono text-xs font-bold uppercase tracking-[0.15em] transition-colors active:scale-95"
+                    >
+                      <RotateCcw size={12} />
+                      <span>{t('restore')}</span>
+                    </button>
+                  </div>
+                )}
               </div>
             ))
           )}
