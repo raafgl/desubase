@@ -2,8 +2,8 @@ import React, { memo, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { MainView } from '../../types';
 import { blurredDiscGradient, GLOW_REACH_SIGMAS } from './blurProfile';
 import { MESH_PALETTES, MESH_VIEWS, MeshVariant, NOISE_SIZES, ORB_LAYOUTS, OrbSpec } from './meshTheme';
-import noiseUrl from '../../assets/images/noise.png';
-import textureUrl from '../../assets/images/mesh-texture.png';
+import noiseUrl from '../../assets/images/noise.webp';
+import textureUrl from '../../assets/images/mesh-texture.webp';
 
 /* ------------------------------------------------------------------ */
 /* Shared helpers                                                      */

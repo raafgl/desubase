@@ -1,4 +1,5 @@
-import * as XLSX from 'xlsx';
+// xlsx is ~900 KB of source: load it only when a spreadsheet is actually read or written.
+const loadXLSX = () => import('xlsx');
 import { Manga } from '../types';
 import { batchImportMangas } from '../services/api';
 import { parseAuthorsString } from '../components/AuthorsInput';
@@ -55,6 +56,7 @@ export async function importFromFile(file: File, replace: boolean = false): Prom
     reader.onload = async (e) => {
       try {
         const buffer = e.target?.result;
+        const XLSX = await loadXLSX();
         const workbook = XLSX.read(buffer, { type: 'array' });
         const firstSheetName = workbook.SheetNames[0];
         if (!firstSheetName) {
@@ -133,7 +135,8 @@ export async function importFromFile(file: File, replace: boolean = false): Prom
 /**
  * Export collection to Microsoft Excel (.xlsx)
  */
-export function exportToExcel(mangas: Manga[], filename: string = 'Manga_Database_Export.xlsx') {
+export async function exportToExcel(mangas: Manga[], filename: string = 'Manga_Database_Export.xlsx'): Promise<void> {
+  const XLSX = await loadXLSX();
   const rows = mangas.map((m, index) => ({
     "Nº": index + 1,
     "Título": m.title,
@@ -179,7 +182,8 @@ export function exportToExcel(mangas: Manga[], filename: string = 'Manga_Databas
 /**
  * Export collection to CSV (.csv)
  */
-export function exportToCSV(mangas: Manga[], filename: string = 'Manga_Database_Export.csv') {
+export async function exportToCSV(mangas: Manga[], filename: string = 'Manga_Database_Export.csv'): Promise<void> {
+  const XLSX = await loadXLSX();
   const rows = mangas.map((m, index) => ({
     "ID": m.id,
     "Título": m.title,
@@ -227,13 +231,13 @@ export function exportToJSON(mangas: Manga[], filename: string = 'Manga_Database
  */
 export async function exportAllFormats(mangas: Manga[], baseFilename: string = 'Manga_Database_Export'): Promise<void> {
   // 1. Export Excel
-  exportToExcel(mangas, `${baseFilename}.xlsx`);
+  await exportToExcel(mangas, `${baseFilename}.xlsx`);
   
   // Brief pause between browser downloads
   await new Promise((resolve) => setTimeout(resolve, 350));
   
   // 2. Export CSV
-  exportToCSV(mangas, `${baseFilename}.csv`);
+  await exportToCSV(mangas, `${baseFilename}.csv`);
   
   // Brief pause between browser downloads
   await new Promise((resolve) => setTimeout(resolve, 350));

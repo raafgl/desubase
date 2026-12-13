@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import Lenis from 'lenis';
 import { Manga, MangaFilter, ViewMode, MainView, ToastMessage, GridColumns, Segment } from './types';
@@ -11,21 +11,55 @@ import { MangaGrid } from './components/MangaGrid';
 import { MangaList } from './components/MangaList';
 import { AddView } from './components/AddView';
 import { SearchView } from './components/SearchView';
-import { AddEditModal } from './components/AddEditModal';
-import { StyleModal } from './components/StyleModal';
-import { ExportModal } from './components/ExportModal';
-import { ImportModal } from './components/ImportModal';
-import { BackupModal } from './components/BackupModal';
-import { MaintenanceModal } from './components/MaintenanceModal';
-import { StatsModal } from './components/StatsModal';
-import { DeleteAllModal } from './components/DeleteAllModal';
-import { MangaDetailModal } from './components/MangaDetailModal';
 import { Toast } from './components/Toast';
-import { ConfirmModal } from './components/ConfirmModal';
 import { MeshBackground } from './components/MeshBackground';
 import { parseAuthorsString } from './components/AuthorsInput';
 import { useTranslation } from './context/LanguageContext';
 import { SlidersHorizontal, LayoutGrid, LayoutList, Menu } from 'lucide-react';
+
+// ---------------------------------------------------------------------------
+// Modals are code-split: none of them is needed for the first paint. Each one
+// mounts the first time it opens and then stays mounted so its exit animation
+// still plays. All chunks are prefetched once the browser is idle, so opening a
+// modal never waits on the network.
+// ---------------------------------------------------------------------------
+const modalLoaders = {
+  AddEditModal: () => import('./components/AddEditModal'),
+  StyleModal: () => import('./components/StyleModal'),
+  ExportModal: () => import('./components/ExportModal'),
+  ImportModal: () => import('./components/ImportModal'),
+  BackupModal: () => import('./components/BackupModal'),
+  MaintenanceModal: () => import('./components/MaintenanceModal'),
+  StatsModal: () => import('./components/StatsModal'),
+  DeleteAllModal: () => import('./components/DeleteAllModal'),
+  MangaDetailModal: () => import('./components/MangaDetailModal'),
+  ConfirmModal: () => import('./components/ConfirmModal')
+};
+const lazyNamed = <K extends keyof typeof modalLoaders>(key: K) =>
+  lazy(() => modalLoaders[key]().then((m: any) => ({ default: m[key] })));
+const AddEditModal = lazyNamed('AddEditModal');
+const StyleModal = lazyNamed('StyleModal');
+const ExportModal = lazyNamed('ExportModal');
+const ImportModal = lazyNamed('ImportModal');
+const BackupModal = lazyNamed('BackupModal');
+const MaintenanceModal = lazyNamed('MaintenanceModal');
+const StatsModal = lazyNamed('StatsModal');
+const DeleteAllModal = lazyNamed('DeleteAllModal');
+const MangaDetailModal = lazyNamed('MangaDetailModal');
+const ConfirmModal = lazyNamed('ConfirmModal');
+
+function prefetchModals() {
+  Object.values(modalLoaders).forEach((load) => load().catch(() => {}));
+}
+
+/** True once `open` has been true at least once. */
+function useMountOnFirstOpen(open: boolean): boolean {
+  const [mounted, setMounted] = useState(open);
+  useEffect(() => {
+    if (open) setMounted(true);
+  }, [open]);
+  return mounted || open;
+}
 
 // Pre-instantiated collator for high-performance sorting without GC churn
 const stringCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
@@ -103,6 +137,26 @@ export default function App() {
   const [isBackupOpen, setIsBackupOpen] = useState(false);
   const [isMaintenanceOpen, setIsMaintenanceOpen] = useState(false);
   const [isStatsOpen, setIsStatsOpen] = useState(false);
+
+  const mountStyle = useMountOnFirstOpen(isStyleModalOpen);
+  const mountDeleteAll = useMountOnFirstOpen(isDeleteAllOpen);
+  const mountAddEdit = useMountOnFirstOpen(isAddEditOpen);
+  const mountExport = useMountOnFirstOpen(isExportOpen);
+  const mountImport = useMountOnFirstOpen(isImportOpen);
+  const mountBackup = useMountOnFirstOpen(isBackupOpen);
+  const mountMaintenance = useMountOnFirstOpen(isMaintenanceOpen);
+  const mountConfirm = useMountOnFirstOpen(!!deletingManga);
+  const mountStats = useMountOnFirstOpen(isStatsOpen);
+  const mountDetail = useMountOnFirstOpen(!!selectedManga);
+
+  useEffect(() => {
+    const idle = (window as any).requestIdleCallback as ((cb: () => void) => number) | undefined;
+    const id = idle ? idle(prefetchModals) : window.setTimeout(prefetchModals, 1500);
+    return () => {
+      if (idle) (window as any).cancelIdleCallback?.(id);
+      else clearTimeout(id);
+    };
+  }, []);
 
   // Toast System
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -747,101 +801,142 @@ export default function App() {
           ========================================= */}
 
       {/* 3. Style Modal (UI Style Presets, Typography Fonts, Accent Color, Theme, Language) */}
-      <StyleModal
-        isOpen={isStyleModalOpen}
-        onClose={() => setIsStyleModalOpen(false)}
-        itemsPerPage={itemsPerPage}
-        onItemsPerPageChange={(val) => {
-          setItemsPerPage(val);
-          localStorage.setItem('manga_db_items_per_page', val.toString());
-          setCurrentPage(1);
-        }}
-        gridColumns={gridColumns}
-        onGridColumnsChange={handleGridColumnsChange}
-        mainView={mainView}
-      />
+      {mountStyle && (
+        <Suspense fallback={null}>
+          <StyleModal
+            isOpen={isStyleModalOpen}
+            onClose={() => setIsStyleModalOpen(false)}
+            itemsPerPage={itemsPerPage}
+            onItemsPerPageChange={(val) => {
+              setItemsPerPage(val);
+              localStorage.setItem('manga_db_items_per_page', val.toString());
+              setCurrentPage(1);
+            }}
+            gridColumns={gridColumns}
+            onGridColumnsChange={handleGridColumnsChange}
+            mainView={mainView}
+          />
+        </Suspense>
+      )}
 
       {/* 4. Delete Everything Modal */}
-      <DeleteAllModal
-        isOpen={isDeleteAllOpen}
-        onClose={() => setIsDeleteAllOpen(false)}
-        onConfirm={handleConfirmDeleteAll}
-        itemCount={mangas.length}
-        mainView={mainView}
-      />
+      {mountDeleteAll && (
+        <Suspense fallback={null}>
+          <DeleteAllModal
+            isOpen={isDeleteAllOpen}
+            onClose={() => setIsDeleteAllOpen(false)}
+            onConfirm={handleConfirmDeleteAll}
+            itemCount={mangas.length}
+            mainView={mainView}
+          />
+        </Suspense>
+      )}
 
       {/* 5. Add / Edit Modal (for editing existing entries) */}
-      <AddEditModal
-        manga={editingManga}
-        isOpen={isAddEditOpen}
-        onClose={() => {
-          setIsAddEditOpen(false);
-          setEditingManga(null);
-        }}
-        onSave={handleSaveManga}
-        existingPublishers={availablePublishers}
-        existingAuthors={availableAuthors}
-        mainView={mainView}
-      />
+      {mountAddEdit && (
+        <Suspense fallback={null}>
+          <AddEditModal
+            manga={editingManga}
+            isOpen={isAddEditOpen}
+            onClose={() => {
+              setIsAddEditOpen(false);
+              setEditingManga(null);
+            }}
+            onSave={handleSaveManga}
+            existingPublishers={availablePublishers}
+            existingAuthors={availableAuthors}
+            mainView={mainView}
+          />
+        </Suspense>
+      )}
 
       {/* 6. Export Modal */}
-      <ExportModal
-        mangas={filteredAndSortedMangas}
-        isOpen={isExportOpen}
-        onClose={() => setIsExportOpen(false)}
-        mainView={mainView}
-      />
+      {mountExport && (
+        <Suspense fallback={null}>
+          <ExportModal
+            mangas={filteredAndSortedMangas}
+            isOpen={isExportOpen}
+            onClose={() => setIsExportOpen(false)}
+            mainView={mainView}
+          />
+        </Suspense>
+      )}
 
       {/* 7. Import Modal */}
-      <ImportModal
-        isOpen={isImportOpen}
-        onClose={() => setIsImportOpen(false)}
-        onImportComplete={loadData}
-        mainView={mainView}
-      />
+      {mountImport && (
+        <Suspense fallback={null}>
+          <ImportModal
+            isOpen={isImportOpen}
+            onClose={() => setIsImportOpen(false)}
+            onImportComplete={loadData}
+            mainView={mainView}
+          />
+        </Suspense>
+      )}
 
       {/* 8. Backup Modal */}
-      <BackupModal
-        isOpen={isBackupOpen}
-        onClose={() => setIsBackupOpen(false)}
-        onRestored={loadData}
-        mainView={mainView}
-      />
+      {mountBackup && (
+        <Suspense fallback={null}>
+          <BackupModal
+            isOpen={isBackupOpen}
+            onClose={() => setIsBackupOpen(false)}
+            onRestored={loadData}
+            mainView={mainView}
+          />
+        </Suspense>
+      )}
 
       {/* 8b. Database Maintenance Modal */}
-      <MaintenanceModal
-        isOpen={isMaintenanceOpen}
-        onClose={() => setIsMaintenanceOpen(false)}
-        onUpdated={loadData}
-        mainView={mainView}
-      />
+      {mountMaintenance && (
+        <Suspense fallback={null}>
+          <MaintenanceModal
+            isOpen={isMaintenanceOpen}
+            onClose={() => setIsMaintenanceOpen(false)}
+            onUpdated={loadData}
+            mainView={mainView}
+          />
+        </Suspense>
+      )}
 
       {/* 9. Single Manga Delete Confirm Modal */}
-      <ConfirmModal
-        manga={deletingManga}
-        isOpen={!!deletingManga}
-        onClose={() => setDeletingManga(null)}
-        onConfirm={handleConfirmDelete}
-        mainView={mainView}
-      />
+      {mountConfirm && (
+        <Suspense fallback={null}>
+          <ConfirmModal
+            manga={deletingManga}
+            isOpen={!!deletingManga}
+            onClose={() => setDeletingManga(null)}
+            onConfirm={handleConfirmDelete}
+            mainView={mainView}
+          />
+        </Suspense>
+      )}
 
       {/* 10. Statistics Modal */}
-      <StatsModal
-        mangas={mangas}
-        isOpen={isStatsOpen}
-        onClose={() => setIsStatsOpen(false)}
-        mainView={mainView}
-      />
+      {mountStats && (
+        <Suspense fallback={null}>
+          <StatsModal
+            mangas={mangas}
+            isOpen={isStatsOpen}
+            onClose={() => setIsStatsOpen(false)}
+            mainView={mainView}
+          />
+        </Suspense>
+      )}
 
       {/* 11. Manga Detail View Modal */}
-      <MangaDetailModal
-        manga={selectedManga}
-        isOpen={!!selectedManga}
-        onClose={() => setSelectedManga(null)}
-        onEdit={handleOpenEdit}
-        onDelete={handleDeleteManga}
-        mainView={mainView}
-      />
+      {mountDetail && (
+        <Suspense fallback={null}>
+          <MangaDetailModal
+            manga={selectedManga}
+            isOpen={!!selectedManga}
+            onClose={() => setSelectedManga(null)}
+            onEdit={handleOpenEdit}
+            onDelete={handleDeleteManga}
+            mainView={mainView}
+          />
+        </Suspense>
+      )}
+
 
       {/* 12. Toast Feedback Notification */}
       <Toast toast={toast} onClose={() => setToast(null)} mainView={mainView} />

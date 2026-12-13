@@ -16,12 +16,12 @@ export const ExportContent: React.FC<ExportContentProps> = ({ mangas, onExported
   const { t } = useTranslation();
   const [exporting, setExporting] = useState<'excel' | 'csv' | 'json' | 'all' | null>(null);
 
-  const handleExport = (type: 'excel' | 'csv' | 'json', exportFn: (m: Manga[]) => void) => {
+  const handleExport = (type: 'excel' | 'csv' | 'json', exportFn: (m: Manga[]) => void | Promise<void>) => {
     if (exporting) return;
     setExporting(type);
-    setTimeout(() => {
+    setTimeout(async () => {
       try {
-        exportFn(mangas);
+        await exportFn(mangas);
         onExported?.();
       } finally {
         setExporting(null);

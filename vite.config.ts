@@ -14,7 +14,8 @@ export default defineConfig(() => {
         registerType: 'autoUpdate',
         includeAssets: ['favicon.png', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
         workbox: {
-          maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+          // xlsx is split into its own lazy chunk (~430 KB); keep it precached for offline export.
+          maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         },
         manifest: {
           name: 'Manga Database',
@@ -38,6 +39,18 @@ export default defineConfig(() => {
         }
       })
     ],
+    build: {
+      rollupOptions: {
+        output: {
+          // Long-lived vendor chunks: app deploys don't invalidate the cached libraries.
+          manualChunks: {
+            react: ['react', 'react-dom', 'react-dom/client'],
+            motion: ['motion/react'],
+            dexie: ['dexie'],
+          },
+        },
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
