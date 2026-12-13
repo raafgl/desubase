@@ -111,11 +111,11 @@ export const PublisherCombobox: React.FC<PublisherComboboxProps> = ({
           }}
           onKeyDown={handleKeyDown}
           autoComplete="off"
-          className="w-full bg-transparent border-b border-neutral-300 dark:border-neutral-700 pb-2 pr-16 text-xl sm:text-2xl font-light focus:outline-none focus:border-red-600 dark:focus:border-red-500 transition-colors rounded-none text-neutral-900 dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500"
+          className="w-full bg-transparent border-b border-[#fffcef] pb-2 pr-16 text-xl sm:text-2xl font-light focus:outline-none focus:border-[#fffcef] transition-colors rounded-none text-[#fffcef] placeholder-[#fffcef]/40"
           placeholder={placeholder}
         />
 
-        <div className="absolute right-0 bottom-2.5 flex items-center gap-1.5 text-neutral-400">
+        <div className="absolute right-0 bottom-2.5 flex items-center gap-1.5 text-[#fffcef]">
           {value && (
             <button
               type="button"
@@ -124,7 +124,7 @@ export const PublisherCombobox: React.FC<PublisherComboboxProps> = ({
                 onChange('');
                 inputRef.current?.focus();
               }}
-              className="p-1 hover:text-neutral-900 dark:hover:text-white transition-colors"
+              className="p-1 hover:opacity-75 transition-opacity"
               title={t('clear')}
             >
               <X size={15} />
@@ -138,12 +138,12 @@ export const PublisherCombobox: React.FC<PublisherComboboxProps> = ({
               setIsOpen(!isOpen);
               inputRef.current?.focus();
             }}
-            className="p-1 hover:text-red-600 dark:hover:text-red-400 transition-colors"
+            className="p-1 hover:opacity-75 transition-opacity"
             title={t('togglePublishersList')}
           >
             <ChevronDown
               size={17}
-              className={`transition-transform duration-200 ${isOpen ? 'rotate-180 text-red-600 dark:text-red-500' : ''}`}
+              className={`transition-transform duration-200 text-[#fffcef] ${isOpen ? 'rotate-180' : ''}`}
             />
           </button>
         </div>
@@ -152,17 +152,17 @@ export const PublisherCombobox: React.FC<PublisherComboboxProps> = ({
       {/* Status indicator below input */}
       <div className="flex items-center justify-between min-h-[18px] mt-1 text-[11px] font-mono">
         {exactMatch ? (
-          <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium">
+          <span className="inline-flex items-center gap-1 text-[#fffcef] font-medium">
             <Check size={12} strokeWidth={2.5} />
             {t('existingPublisher')} ({t('inCollection')})
           </span>
         ) : isCustomNew ? (
-          <span className="inline-flex items-center gap-1 text-purple-600 dark:text-purple-400 font-medium">
+          <span className="inline-flex items-center gap-1 text-[#fffcef] font-medium">
             <Plus size={12} strokeWidth={2.5} />
             {t('newPublisher')}
           </span>
         ) : (
-          <span className="text-neutral-400 dark:text-neutral-500 text-[10px]">
+          <span className="text-[#fffcef]/70 text-[10px]">
             {existingPublishers.length > 0
               ? `${existingPublishers.length} ${t('distinctPublishers')}`
               : t('selectOrTypePublisher')}
@@ -172,31 +172,31 @@ export const PublisherCombobox: React.FC<PublisherComboboxProps> = ({
 
       {/* Autocomplete Dropdown */}
       {isOpen && (
-        <div className="absolute z-50 left-0 right-0 mt-1 max-h-64 overflow-y-auto bg-white dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 shadow-2xl rounded-none divide-y divide-neutral-200 dark:divide-neutral-800">
+        <div className="absolute z-50 left-0 right-0 mt-1 max-h-64 overflow-y-auto bg-neutral-900/95 backdrop-blur-xl border border-[#fffcef] shadow-2xl rounded-none divide-y divide-[#fffcef]/20 text-[#fffcef]">
           {/* Option: Add as New Publisher if text doesn't match an existing one */}
           {isCustomNew && (
             <div
               onClick={() => {
                 setIsOpen(false);
               }}
-              className={`p-3 cursor-pointer flex items-center justify-between gap-2 bg-purple-500/10 hover:bg-purple-500/20 text-purple-700 dark:text-purple-300 transition-colors ${
-                highlightedIndex === 0 ? 'ring-1 ring-inset ring-purple-500' : ''
+              className={`p-3 cursor-pointer flex items-center justify-between gap-2 bg-[#fffcef]/15 hover:bg-[#fffcef]/25 text-[#fffcef] transition-colors ${
+                highlightedIndex === 0 ? 'ring-1 ring-inset ring-[#fffcef]' : ''
               }`}
             >
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="p-1 border border-purple-500/30 bg-purple-500/20 shrink-0">
-                  <Plus size={14} className="text-purple-600 dark:text-purple-400" />
+                <div className="p-1 border border-[#fffcef]/40 bg-[#fffcef]/20 shrink-0">
+                  <Plus size={14} className="text-[#fffcef]" />
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-mono font-bold truncate">
                     {t('addNewPublisherPrompt')}: &quot;{value.trim()}&quot;
                   </p>
-                  <p className="text-[10px] font-mono text-purple-600 dark:text-purple-400 opacity-80">
+                  <p className="text-[10px] font-mono text-[#fffcef]/80">
                     {t('newPublisher')}
                   </p>
                 </div>
               </div>
-              <span className="text-[10px] font-mono uppercase tracking-wider font-bold px-1.5 py-0.5 border border-purple-500/30 shrink-0">
+              <span className="text-[10px] font-mono uppercase tracking-wider font-bold px-1.5 py-0.5 border border-[#fffcef]/40 shrink-0">
                 + {t('newTag')}
               </span>
             </div>
@@ -213,24 +213,24 @@ export const PublisherCombobox: React.FC<PublisherComboboxProps> = ({
                 <div
                   key={pub}
                   onClick={() => handleSelectPublisher(pub)}
-                  className={`p-2.5 sm:p-3 cursor-pointer flex items-center justify-between gap-3 text-neutral-900 dark:text-neutral-100 transition-colors ${
+                  className={`p-2.5 sm:p-3 cursor-pointer flex items-center justify-between gap-3 text-[#fffcef] transition-colors ${
                     isSelected
-                      ? 'bg-neutral-100 dark:bg-neutral-900 font-semibold'
+                      ? 'bg-[#fffcef]/25 font-bold'
                       : isHighlighted
-                      ? 'bg-neutral-100 dark:bg-neutral-800'
-                      : 'hover:bg-neutral-50 dark:hover:bg-neutral-900/60'
+                      ? 'bg-[#fffcef]/15'
+                      : 'hover:bg-[#fffcef]/10'
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <Building2
                       size={15}
-                      className={isSelected ? 'text-red-600 dark:text-red-500' : 'text-neutral-400'}
+                      className="text-[#fffcef]"
                     />
                     <span className="text-sm font-sans truncate">{pub}</span>
                   </div>
 
                   {isSelected && (
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1 shrink-0 font-bold">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-[#fffcef] flex items-center gap-1 shrink-0 font-bold">
                       <Check size={12} strokeWidth={2.5} />
                       {t('inCollection')}
                     </span>
@@ -240,7 +240,7 @@ export const PublisherCombobox: React.FC<PublisherComboboxProps> = ({
             })
           ) : (
             !isCustomNew && (
-              <div className="p-4 text-center text-xs font-mono text-neutral-500 dark:text-neutral-400">
+              <div className="p-4 text-center text-xs font-mono text-[#fffcef]/70">
                 {t('noPublishersFound')}
               </div>
             )

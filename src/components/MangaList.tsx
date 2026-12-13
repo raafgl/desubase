@@ -39,15 +39,15 @@ const CollapsibleListSection: React.FC<{
     >
       {/* Section Header with Sketch-Style Line */}
       <div 
-        className="stagger-item relative pb-4 sm:pb-6 mb-6 sm:mb-8 border-b border-neutral-300 dark:border-neutral-800"
+        className="stagger-item relative pb-4 sm:pb-6 mb-6 sm:mb-8 border-b border-[#fffcef]"
         style={{ animationDelay: `${headerDelayMs}ms` }}
       >
         <div className="flex items-center sm:items-end justify-between gap-2 sm:gap-4">
           <div className="flex items-center sm:items-baseline gap-2.5 sm:gap-4 min-w-0">
-            <h2 className="text-3xl sm:text-6xl md:text-7xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100 truncate sm:overflow-visible">
+            <h2 className="text-3xl sm:text-6xl md:text-7xl font-bold tracking-tight text-[#fffcef] truncate sm:overflow-visible">
               {label}
             </h2>
-            <span className="h-6 sm:h-7 shrink-0 inline-flex items-center text-[10px] sm:text-xs uppercase font-semibold tracking-wider text-red-600 dark:text-red-500 bg-red-500/10 px-2 sm:px-2.5 rounded-none border border-red-500/20 whitespace-nowrap">
+            <span className="h-6 sm:h-7 shrink-0 inline-flex items-center text-[10px] sm:text-xs uppercase font-semibold tracking-wider text-[#fffcef] bg-[#fffcef]/15 px-2 sm:px-2.5 rounded-none border border-[#fffcef] whitespace-nowrap">
               {count} {count === 1 ? t('entrySingle') : t('entriesCount')}
             </span>
           </div>
@@ -55,7 +55,7 @@ const CollapsibleListSection: React.FC<{
             <button 
               type="button"
               onClick={() => setIsCollapsed(!isCollapsed)}
-              className="h-6 sm:h-7 text-[11px] sm:text-xs uppercase tracking-wider font-semibold opacity-60 hover:opacity-100 hover:text-red-600 dark:hover:text-red-500 transition-all inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 rounded-none border border-neutral-300 dark:border-neutral-800 bg-white/50 dark:bg-neutral-900/50 whitespace-nowrap"
+              className="h-6 sm:h-7 text-[11px] sm:text-xs uppercase tracking-wider font-semibold text-[#fffcef] hover:bg-[#fffcef]/20 transition-all inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 rounded-none border border-[#fffcef] bg-transparent whitespace-nowrap"
             >
               {isCollapsed ? (
                 <><ChevronDown size={14} /> <span>{t('expand')}</span></>
@@ -165,12 +165,23 @@ export const MangaList = React.memo<MangaListProps>(({
 
   let globalRowIdx = 0;
 
+  const [isHoveringItem, setIsHoveringItem] = useState(false);
+
   return (
     <motion.div 
       initial={{ opacity: 1 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, transition: { duration: 0.5, ease: [0.5, 0, 0.25, 1] } }}
-      className="w-full space-y-16 md:space-y-24"
+      data-hovering={isHoveringItem ? 'true' : 'false'}
+      onPointerOver={(e) => {
+        if ((e.target as HTMLElement).closest('.series-list-item')) {
+          if (!isHoveringItem) setIsHoveringItem(true);
+        } else {
+          if (isHoveringItem) setIsHoveringItem(false);
+        }
+      }}
+      onPointerLeave={() => setIsHoveringItem(false)}
+      className="series-view-root w-full space-y-16 md:space-y-24"
     >
       {groupedSections.map((section, idx) => {
         const headerIdx = globalRowIdx++;

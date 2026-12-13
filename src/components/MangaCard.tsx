@@ -24,9 +24,9 @@ export const MangaCard = React.memo<MangaCardProps>(({
     <div
       style={{ animationDelay: `${enterDelayMs}ms` }}
       onClick={() => onSelect(manga)}
-      className="stagger-item series-card group flex flex-col cursor-pointer origin-center transition-colors duration-200"
+      className="stagger-item series-card group flex flex-col cursor-pointer origin-center transition-opacity duration-200"
     >
-      <div className="relative w-full overflow-hidden bg-[#EBEBE9] dark:bg-[#1A1A1A] mb-3.5 aspect-[2/3] border border-neutral-300/80 dark:border-neutral-800 rounded-none shadow-none group-hover:border-red-600 dark:group-hover:border-red-500 transition-colors duration-300">
+      <div className="relative w-full overflow-hidden bg-transparent mb-3.5 aspect-[2/3] border border-[#fffcef] rounded-none shadow-none group-hover:border-[#fffcef] transition-colors duration-300">
         {/* Full Color Cover Image with Fallback */}
         <MangaCover
           src={manga.coverImage}
@@ -38,21 +38,21 @@ export const MangaCard = React.memo<MangaCardProps>(({
         />
 
         {/* Score Badge */}
-        <div className="absolute top-3 right-3 text-xs font-bold tracking-tight px-2.5 py-1 rounded-none border border-neutral-300/80 dark:border-neutral-800 bg-white/85 dark:bg-neutral-950/85 backdrop-blur-md text-neutral-900 dark:text-white shadow-none z-10 flex items-center gap-1 tabular-nums group-hover:border-red-600 dark:group-hover:border-red-500 group-hover:text-red-600 dark:group-hover:text-red-500 transition-colors">
+        <div className="absolute top-3 right-3 text-xs font-bold tracking-tight px-2.5 py-1 rounded-none border border-[#fffcef] bg-[#fffcef]/15 backdrop-blur-md text-[#fffcef] shadow-none z-10 flex items-center gap-1 tabular-nums transition-colors">
           <Star size={11} className="fill-current" />
           <span>{Math.round(manga.score || 0)}</span>
         </div>
       </div>
 
-      <div className="flex flex-col flex-1 px-1">
-        <h3 className="text-base md:text-lg font-semibold tracking-tight leading-snug group-hover:text-red-600 dark:group-hover:text-red-500 transition-colors line-clamp-2">
+      <div className="flex flex-col flex-1 px-1 text-[#fffcef]">
+        <h3 className="text-base md:text-lg font-semibold tracking-tight leading-snug transition-colors line-clamp-2 text-[#fffcef]">
           {manga.title}
         </h3>
         <div className="flex items-center justify-between mt-auto pt-2">
-          <p className="text-xs uppercase tracking-wider opacity-60 truncate pr-3 font-medium">
+          <p className="text-xs uppercase tracking-wider text-[#fffcef]/80 truncate pr-3 font-medium">
             {manga.authors}
           </p>
-          <p className="text-[11px] font-semibold uppercase tracking-wider opacity-60 shrink-0 tabular-nums">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#fffcef]/80 shrink-0 tabular-nums">
             {manga.volumes} {manga.volumes === 1 ? t('vol') : t('vols')}
           </p>
         </div>

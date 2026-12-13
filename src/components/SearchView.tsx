@@ -69,22 +69,33 @@ export const SearchView: React.FC<SearchViewProps> = ({
     return result;
   }, [mangas, searchQuery]);
 
+  const [isHoveringItem, setIsHoveringItem] = useState(false);
+
   return (
     <motion.div
       initial={{ opacity: 0, transform: 'translateY(10px)' }}
       animate={{ opacity: 1, transform: 'translateY(0px)' }}
       exit={{ opacity: 0, transform: 'translateY(-10px)' }}
       transition={{ duration: 0.5, ease: [0.5, 0, 0.25, 1] }}
-      className="space-y-8 pb-24"
+      data-hovering={isHoveringItem ? 'true' : 'false'}
+      onPointerOver={(e) => {
+        if ((e.target as HTMLElement).closest('.series-card, .series-list-item')) {
+          if (!isHoveringItem) setIsHoveringItem(true);
+        } else {
+          if (isHoveringItem) setIsHoveringItem(false);
+        }
+      }}
+      onPointerLeave={() => setIsHoveringItem(false)}
+      className="series-view-root space-y-8 pb-24"
     >
       {/* Database-Consistent Section Header */}
-      <div className="relative pb-6 mb-8 border-b border-neutral-300 dark:border-neutral-800">
+      <div className="relative pb-6 mb-8 border-b border-[#fffcef]">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div className="flex items-center sm:items-baseline gap-4">
-            <h2 className="text-4xl sm:text-6xl md:text-7xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
+            <h2 className="text-4xl sm:text-6xl md:text-7xl font-bold tracking-tight text-[#fffcef]">
               {t('searchArchive')}
             </h2>
-            <span className="h-7 inline-flex items-center text-xs uppercase font-semibold tracking-wider text-red-600 dark:text-red-500 bg-red-500/10 px-2.5 rounded-none border border-red-500/20">
+            <span className="h-7 inline-flex items-center text-xs uppercase font-semibold tracking-wider text-[#fffcef] bg-[#fffcef]/15 px-2.5 rounded-none border border-[#fffcef]">
               {alphabeticalMangas.length} {alphabeticalMangas.length === 1 ? t('entrySingle') : t('entriesCount')}
             </span>
           </div>
@@ -97,7 +108,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
       <div className="relative w-full">
         <Search
           size={18}
-          className="absolute left-4 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none"
+          className="absolute left-4 top-1/2 -translate-y-1/2 text-[#fffcef] pointer-events-none"
         />
         <input
           ref={inputRef}
@@ -105,7 +116,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder={t('searchPlaceholder')}
-          className="w-full pl-12 pr-12 py-3.5 bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-800 rounded-none text-base text-neutral-900 dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500 focus:outline-none focus:border-red-600 dark:focus:border-red-500 transition-colors font-sans"
+          className="w-full pl-12 pr-12 py-3.5 bg-transparent border border-[#fffcef] rounded-none text-base text-[#fffcef] placeholder-[#fffcef]/50 focus:outline-none focus:border-[#fffcef] transition-colors font-sans"
         />
         {searchQuery && (
           <button
@@ -114,7 +125,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
               setSearchQuery('');
               inputRef.current?.focus();
             }}
-            className="absolute right-4 top-1/2 -translate-y-1/2 p-1.5 text-neutral-400 hover:text-red-600 dark:hover:text-red-500 transition-colors active:scale-95"
+            className="absolute right-4 top-1/2 -translate-y-1/2 p-1.5 text-[#fffcef] hover:opacity-75 transition-opacity active:scale-95"
             title={t('clear')}
             aria-label={t('clear')}
           >
@@ -125,15 +136,15 @@ export const SearchView: React.FC<SearchViewProps> = ({
 
       {/* Uncategorized Results List or Grid */}
       {alphabeticalMangas.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 text-center space-y-4 border border-dashed border-neutral-300 dark:border-neutral-800 rounded-none p-8 sm:p-12 max-w-xl mx-auto">
-          <div className="p-4 rounded-none bg-white dark:bg-neutral-900 text-neutral-400 border border-neutral-300 dark:border-neutral-800">
+        <div className="flex flex-col items-center justify-center py-16 text-center space-y-4 border border-dashed border-[#fffcef]/40 rounded-none p-8 sm:p-12 max-w-xl mx-auto text-[#fffcef]">
+          <div className="p-4 rounded-none bg-transparent text-[#fffcef] border border-[#fffcef]">
             <Search size={28} strokeWidth={1.5} />
           </div>
           <div className="space-y-1.5">
-            <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
+            <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-[#fffcef]">
               {t('noSearchResults')}
             </h3>
-            <p className="text-xs font-mono uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
+            <p className="text-xs font-mono uppercase tracking-widest text-[#fffcef]/70">
               {t('noEntriesFound')}
             </p>
           </div>
@@ -142,7 +153,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="px-5 py-2 rounded-none border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 text-xs font-semibold uppercase tracking-[0.15em] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors active:scale-95"
+                className="px-5 py-2 rounded-none border border-[#fffcef] bg-transparent text-[#fffcef] text-xs font-semibold uppercase tracking-[0.15em] hover:bg-[#fffcef]/20 transition-colors active:scale-95"
               >
                 {t('clearFilters')}
               </button>
@@ -150,7 +161,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
             <button
               type="button"
               onClick={onOpenAdd}
-              className="flex items-center gap-2 px-6 py-2 rounded-none bg-red-600 dark:bg-red-500 text-white dark:text-neutral-950 text-xs font-semibold uppercase tracking-[0.15em] hover:opacity-90 transition-opacity active:scale-95 border border-red-600 dark:border-red-500"
+              className="flex items-center gap-2 px-6 py-2 rounded-none bg-[#fffcef] text-[#207686] text-xs font-bold uppercase tracking-[0.15em] hover:bg-[#fffcef]/90 transition-opacity active:scale-95 border border-[#fffcef]"
             >
               <Plus size={14} />
               <span>{t('addEntry')}</span>
@@ -186,7 +197,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
               initial={{ opacity: 1 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0, transition: { duration: 0.15 } }}
-              className={`series-list-container flex flex-col divide-y divide-neutral-200 dark:divide-neutral-800/80 border-y border-neutral-200 dark:border-neutral-800/80 ${isTransitioning ? 'pointer-events-none select-none' : ''}`}
+              className={`series-list-container flex flex-col divide-y divide-[#fffcef] border-y border-[#fffcef] ${isTransitioning ? 'pointer-events-none select-none' : ''}`}
             >
               {alphabeticalMangas.map((manga, idx) => {
                 const enterDelayMs = Math.min((idx % 30) * 100, 3000);
@@ -196,10 +207,10 @@ export const SearchView: React.FC<SearchViewProps> = ({
                     key={manga.id}
                     style={{ animationDelay: `${enterDelayMs}ms` }}
                     onClick={() => onSelect(manga)}
-                    className="stagger-item series-list-item group flex flex-row items-center gap-4 sm:gap-6 py-3.5 sm:py-4 px-2 sm:px-4 cursor-pointer hover:bg-neutral-200/50 dark:hover:bg-neutral-900/50 transition-colors duration-200 rounded-none relative"
+                    className="stagger-item series-list-item group flex flex-row items-center gap-4 sm:gap-6 py-3.5 sm:py-4 px-2 sm:px-4 cursor-pointer hover:bg-[#fffcef]/10 transition-all duration-200 rounded-none relative text-[#fffcef]"
                   >
                     {/* Miniature Cover Image */}
-                    <div className="relative w-11 sm:w-14 aspect-[2/3] shrink-0 overflow-hidden bg-[#EBEBE9] dark:bg-[#1A1A1A] border border-neutral-300/80 dark:border-neutral-800 rounded-none group-hover:border-red-600 dark:group-hover:border-red-500 transition-colors duration-300">
+                    <div className="relative w-11 sm:w-14 aspect-[2/3] shrink-0 overflow-hidden bg-transparent border border-[#fffcef] rounded-none group-hover:border-[#fffcef] transition-colors duration-300">
                       <MangaCover
                         src={manga.coverImage}
                         alt={manga.title}
@@ -212,11 +223,11 @@ export const SearchView: React.FC<SearchViewProps> = ({
 
                     {/* Title */}
                     <div className="flex-1 min-w-0 pr-2 sm:pr-4">
-                      <h4 className="text-base sm:text-lg font-semibold tracking-tight text-neutral-900 dark:text-neutral-100 group-hover:text-red-600 dark:group-hover:text-red-500 transition-colors truncate">
+                      <h4 className="text-base sm:text-lg font-semibold tracking-tight text-[#fffcef] transition-colors truncate">
                         {manga.title}
                       </h4>
                       {/* Compact info on small mobile screens (<sm) */}
-                      <div className="flex sm:hidden items-center gap-1.5 mt-0.5 text-xs text-neutral-500 truncate">
+                      <div className="flex sm:hidden items-center gap-1.5 mt-0.5 text-xs text-[#fffcef]/80 truncate">
                         <span className="truncate">{manga.authors || '—'}</span>
                         {manga.publisher && (
                           <>
@@ -229,34 +240,34 @@ export const SearchView: React.FC<SearchViewProps> = ({
 
                     {/* Author & Publisher Column */}
                     <div className="hidden sm:flex flex-col items-start w-36 md:w-44 lg:w-52 shrink-0 pr-2 sm:pr-4">
-                      <span className="text-sm font-semibold opacity-80 truncate w-full text-neutral-900 dark:text-neutral-200">
+                      <span className="text-sm font-semibold opacity-90 truncate w-full text-[#fffcef]">
                         {manga.authors || '—'}
                       </span>
-                      <span className="text-[11px] font-semibold uppercase tracking-wider opacity-60 truncate w-full">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-[#fffcef]/80 truncate w-full">
                         {manga.publisher || '—'}
                       </span>
                     </div>
 
                     {/* Demography Column (Desktop) */}
                     <div className="hidden lg:flex flex-col items-start w-24 shrink-0 pr-2 sm:pr-4">
-                      <span className="text-xs font-semibold uppercase tracking-wider opacity-75 capitalize">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-[#fffcef]/80 capitalize">
                         {manga.demography || '—'}
                       </span>
                     </div>
 
                     {/* Year & Volume Count */}
                     <div className="flex flex-col items-end sm:items-start w-20 sm:w-24 md:w-28 shrink-0">
-                      <span className="text-sm font-semibold opacity-80 tabular-nums text-neutral-900 dark:text-neutral-200">
+                      <span className="text-sm font-semibold opacity-90 tabular-nums text-[#fffcef]">
                         {manga.readingYear || '—'}
                       </span>
-                      <span className="text-[11px] font-semibold uppercase tracking-wider opacity-50 tabular-nums">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-[#fffcef]/80 tabular-nums">
                         {manga.volumes} {manga.volumes === 1 ? t('vol') : t('vols')}
                       </span>
                     </div>
 
                     {/* Score Badge */}
                     <div className="flex items-center justify-end w-16 sm:w-20 shrink-0">
-                      <div className="text-xs font-bold tracking-tight px-2.5 py-1 rounded-none border border-neutral-300/80 dark:border-neutral-800 bg-white/80 dark:bg-neutral-950/80 text-neutral-900 dark:text-white tabular-nums flex items-center gap-1 group-hover:border-red-600 dark:group-hover:border-red-500 group-hover:text-red-600 dark:group-hover:text-red-500 transition-colors">
+                      <div className="text-xs font-bold tracking-tight px-2.5 py-1 rounded-none border border-[#fffcef] bg-[#fffcef]/15 text-[#fffcef] tabular-nums flex items-center gap-1 transition-colors">
                         <Star size={11} className="fill-current" />
                         <span>{Math.round(manga.score || 0)}</span>
                       </div>

@@ -3,23 +3,34 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Trash2, AlertTriangle, Loader2 } from 'lucide-react';
 import { useTranslation } from '../context/LanguageContext';
 import { useFocusTrap } from '../hooks/useFocusTrap';
+import { MainView } from '../types';
+import { ModalMeshBackground } from './ModalMeshBackground';
 
 interface DeleteAllModalProps {
   isOpen: boolean;
   onClose: () => void;
   onConfirm: () => Promise<void> | void;
   itemCount: number;
+  mainView?: MainView;
 }
 
 export const DeleteAllModal: React.FC<DeleteAllModalProps> = ({
   isOpen,
   onClose,
   onConfirm,
-  itemCount
+  itemCount,
+  mainView = 'database'
 }) => {
   const modalRef = useFocusTrap(isOpen);
   const { t } = useTranslation();
   const [isDeleting, setIsDeleting] = useState(false);
+
+  const sectionActiveTextColor =
+    mainView === 'database'
+      ? 'text-[#7b75b4]'
+      : mainView === 'search'
+      ? 'text-[#207686]'
+      : 'text-[#f0867b]';
 
   useEffect(() => {
     if (isOpen) {
@@ -54,11 +65,13 @@ export const DeleteAllModal: React.FC<DeleteAllModalProps> = ({
             animate={{ opacity: 1, transform: 'scale(1) translateY(0px)' }}
             exit={{ opacity: 0, transform: 'scale(0.96) translateY(8px)' }}
             transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
-            className="w-full max-w-md bg-[#F5F5F3] dark:bg-[#0C0C0C] shadow-2xl border border-neutral-300 dark:border-neutral-800 rounded-none overflow-hidden relative"
+            className="w-full max-w-md bg-transparent shadow-2xl border border-[#fffcef] rounded-none overflow-hidden relative text-[#fffcef]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="h-12 border-b border-neutral-300 dark:border-neutral-800 px-6 flex items-center justify-between bg-[#EBEBE9]/60 dark:bg-[#121212]/60 backdrop-blur shrink-0">
-              <div className="flex items-center gap-2 text-red-600 dark:text-red-500">
+            <ModalMeshBackground view={mainView} />
+
+            <div className="h-12 border-b border-[#fffcef] px-6 flex items-center justify-between bg-[#fffcef]/10 backdrop-blur shrink-0 relative z-10">
+              <div className="flex items-center gap-2 text-[#fffcef]">
                 <AlertTriangle size={14} />
                 <span className="text-xs font-bold uppercase tracking-[0.15em]">
                   {t('deleteAll')}
@@ -68,7 +81,7 @@ export const DeleteAllModal: React.FC<DeleteAllModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="w-7 h-7 flex items-center justify-center border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-300 hover:text-neutral-950 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors active:scale-95"
+                className="w-7 h-7 flex items-center justify-center border border-[#fffcef] bg-transparent text-[#fffcef] hover:bg-[#fffcef] hover:text-[#f0867b] transition-colors active:scale-95"
                 aria-label={t('close')}
               >
                 <span className="text-sm leading-none font-bold">×</span>
@@ -76,29 +89,29 @@ export const DeleteAllModal: React.FC<DeleteAllModalProps> = ({
             </div>
 
             {/* Modal Body */}
-            <div className="p-6 space-y-4">
+            <div className="p-6 space-y-4 relative z-10">
               <div className="space-y-1">
-                <h3 className="text-lg font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
+                <h3 className="text-lg font-bold tracking-tight text-[#fffcef]">
                   {t('deleteAllConfirmTitle')}
                 </h3>
-                <p className="text-xs text-red-600 dark:text-red-400 font-mono">
+                <p className="text-xs text-[#fffcef]/80 font-mono">
                   {itemCount} {itemCount === 1 ? t('entrySingle') : t('entriesCount')}
                 </p>
               </div>
 
-              <p className="text-sm text-neutral-600 dark:text-neutral-300 leading-relaxed font-normal">
+              <p className="text-sm text-[#fffcef]/90 leading-relaxed font-normal">
                 {t('deleteAllConfirmDesc')}
               </p>
             </div>
 
             {/* Modal Actions */}
-            <div className="px-6 py-3.5 border-t border-neutral-300 dark:border-neutral-800 bg-[#EBEBE9]/40 dark:bg-[#121212]/40 flex items-center justify-end gap-3">
+            <div className="px-6 py-3.5 border-t border-[#fffcef] bg-[#fffcef]/10 flex items-center justify-end gap-3 relative z-10">
               <button
                 type="button"
                 disabled={isDeleting}
                 onClick={onClose}
-                className={`px-4 py-2 border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 text-xs font-semibold uppercase tracking-[0.15em] transition-colors active:scale-95 ${
-                  isDeleting ? 'opacity-50 cursor-not-allowed' : 'hover:bg-neutral-100 dark:hover:bg-neutral-800'
+                className={`px-4 py-2 border border-[#fffcef] bg-transparent text-[#fffcef] text-xs font-semibold uppercase tracking-[0.15em] transition-colors active:scale-95 ${
+                  isDeleting ? 'opacity-50 cursor-not-allowed' : 'hover:bg-[#fffcef]/20'
                 }`}
               >
                 {t('cancel')}
@@ -107,8 +120,8 @@ export const DeleteAllModal: React.FC<DeleteAllModalProps> = ({
                 type="button"
                 disabled={isDeleting}
                 onClick={handleConfirm}
-                className={`flex items-center gap-1.5 px-4 py-2 border border-red-500/30 bg-red-600 dark:bg-red-500 text-white dark:text-neutral-950 text-xs font-bold uppercase tracking-[0.15em] transition-opacity active:scale-95 ${
-                  isDeleting ? 'opacity-70 cursor-wait' : 'hover:opacity-90'
+                className={`flex items-center gap-1.5 px-4 py-2 border border-[#fffcef] bg-[#fffcef] ${sectionActiveTextColor} text-xs font-bold uppercase tracking-[0.15em] transition-opacity active:scale-95 shadow-sm ${
+                  isDeleting ? 'opacity-70 cursor-wait' : 'hover:bg-[#fffcef]/90'
                 }`}
               >
                 {isDeleting ? (

@@ -4,91 +4,174 @@
 
 @theme {
   --font-sans: 'Space Grotesk', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-serif: 'Space Grotesk', serif;
-  --color-accent: var(--accent-color);
-  --color-red-600: var(--accent-color);
-  --color-red-500: var(--accent-color);
-  --color-red-700: var(--accent-color);
-  --color-red-400: var(--accent-color);
+  --font-mono: 'Space Mono', monospace;
 }
 
 :root {
-  --accent-color: #dc2626;
-  --font-family-current: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --item-color: #fffcef;
+  --border-color: #fffcef;
+  --font-family-current: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+  --font-family-mono: 'Space Mono', monospace;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-[data-font="plus-jakarta"] {
-  --font-family-current: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+/* ========================================================
+   Gradient Meshes: 3 Modes for Database Web Application
+   with Smooth GPU-Accelerated Movement & Film Grain Overlay
+   ======================================================== */
+
+.mesh-orb {
+  position: absolute;
+  transform-origin: center center;
+  pointer-events: none;
+  mix-blend-mode: normal;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: translateZ(0);
 }
 
-[data-font="space-grotesk"] {
-  --font-family-current: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+.mesh-orb-ivory {
+  animation: mesh-drift-ivory 13s ease-in-out infinite alternate;
 }
 
-[data-font="syne"] {
-  --font-family-current: 'Syne', system-ui, -apple-system, sans-serif;
+.mesh-orb-coral {
+  animation: mesh-drift-coral 15s ease-in-out infinite alternate;
 }
 
-[data-font="dm-sans"] {
-  --font-family-current: 'DM Sans', system-ui, -apple-system, sans-serif;
+.mesh-orb-apricot {
+  animation: mesh-drift-apricot 12s ease-in-out infinite alternate;
+}
+
+.mesh-orb-salmon {
+  animation: mesh-drift-salmon 16s ease-in-out infinite alternate;
+}
+
+.mesh-orb-center {
+  animation: mesh-drift-center 11s ease-in-out infinite alternate;
+}
+
+@keyframes mesh-drift-ivory {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.92;
+  }
+  33% {
+    transform: translate3d(-16%, 12%, 0) scale(1.16);
+    opacity: 0.98;
+  }
+  66% {
+    transform: translate3d(10%, -8%, 0) scale(0.92);
+    opacity: 0.88;
+  }
+  100% {
+    transform: translate3d(-8%, 9%, 0) scale(1.08);
+    opacity: 0.95;
+  }
+}
+
+@keyframes mesh-drift-coral {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.95;
+  }
+  40% {
+    transform: translate3d(14%, -10%, 0) scale(1.2);
+    opacity: 0.88;
+  }
+  75% {
+    transform: translate3d(-10%, 15%, 0) scale(0.92);
+    opacity: 0.98;
+  }
+  100% {
+    transform: translate3d(8%, 6%, 0) scale(1.1);
+    opacity: 0.92;
+  }
+}
+
+@keyframes mesh-drift-apricot {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.90;
+  }
+  35% {
+    transform: translate3d(-12%, -15%, 0) scale(1.22);
+    opacity: 0.96;
+  }
+  70% {
+    transform: translate3d(14%, 9%, 0) scale(0.89);
+    opacity: 0.86;
+  }
+  100% {
+    transform: translate3d(-6%, 8%, 0) scale(1.12);
+    opacity: 0.92;
+  }
+}
+
+@keyframes mesh-drift-salmon {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.95;
+  }
+  50% {
+    transform: translate3d(12%, 12%, 0) scale(1.18);
+    opacity: 0.88;
+  }
+  100% {
+    transform: translate3d(-10%, -8%, 0) scale(0.90);
+    opacity: 0.98;
+  }
+}
+
+@keyframes mesh-drift-center {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-16%, 16%, 0) scale(1.3);
+  }
+  100% {
+    transform: translate3d(12%, -12%, 0) scale(0.85);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mesh-orb-ivory,
+  .mesh-orb-coral,
+  .mesh-orb-apricot,
+  .mesh-orb-salmon,
+  .mesh-orb-center {
+    animation: none !important;
+  }
+}
+
+/* ========================================================
+   Enforce #fffcef for Borders and Items of the Web
+   ======================================================== */
+*, ::before, ::after {
+  border-color: #fffcef;
 }
 
 body {
-  font-family: var(--font-family-current);
+  color: #fffcef;
+  background-color: #f2a68a;
+}
+
+/* Ensure border utilities use #fffcef */
+.border-theme,
+[class*="border-neutral-300"],
+[class*="border-neutral-700"],
+[class*="border-neutral-800"],
+[class*="divide-neutral-300"],
+[class*="divide-neutral-800"] {
+  border-color: #fffcef !important;
+}
+
+body {
+  font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-}
-
-/* UI Style Variations */
-[data-ui-style="modular"] {
-  --card-radius: 1.25rem;
-  --button-radius: 9999px;
-  --border-style-rule: solid;
-}
-
-[data-ui-style="brutalist"] {
-  --card-radius: 0.5rem;
-  --button-radius: 0.5rem;
-  --border-style-rule: solid;
-}
-
-[data-ui-style="editorial"] {
-  --card-radius: 1.75rem;
-  --button-radius: 9999px;
-  --border-style-rule: solid;
-}
-
-[data-ui-style="classic"] {
-  --card-radius: 1.5rem;
-  --button-radius: 9999px;
-  --border-style-rule: solid;
-}
-
-.text-accent {
-  color: var(--accent-color) !important;
-}
-
-.bg-accent {
-  background-color: var(--accent-color) !important;
-}
-
-.border-accent {
-  border-color: var(--accent-color) !important;
-}
-
-.decoration-accent {
-  text-decoration-color: var(--accent-color) !important;
-}
-
-.fill-accent {
-  fill: var(--accent-color) !important;
-}
-
-.stroke-accent {
-  stroke: var(--accent-color) !important;
 }
 
 /* Cross-browser robust stagger animation (solves Firefox Framer Motion re-trigger bug) */
@@ -104,7 +187,7 @@ body {
 }
 
 .stagger-item {
-  animation: staggerFadeIn 0.5s cubic-bezier(0.215, 0.61, 0.355, 1) both;
+  animation: staggerFadeIn 0.5s cubic-bezier(0.215, 0.61, 0.355, 1) backwards;
   will-change: transform, opacity;
 }
 
@@ -166,46 +249,29 @@ html.lenis, html.lenis body {
   }
 }
 
-/* Series Hover Focus & Darken Effect */
-.series-grid-container:has(.series-card:hover) .series-card:not(:hover) {
-  opacity: 0.38;
-  filter: brightness(0.65) contrast(0.95);
-  transition: opacity 0.3s cubic-bezier(0.23, 1, 0.32, 1), filter 0.3s cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-.dark .series-grid-container:has(.series-card:hover) .series-card:not(:hover) {
-  opacity: 0.28;
-  filter: brightness(0.4) contrast(0.95);
-}
-
-.series-card {
-  transition: opacity 0.3s cubic-bezier(0.23, 1, 0.32, 1), filter 0.3s cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-.series-card:hover {
-  opacity: 1 !important;
-  filter: brightness(1) contrast(1) !important;
-  z-index: 10;
-}
-
-.series-list-container:has(.series-list-item:hover) .series-list-item:not(:hover) {
-  opacity: 0.38;
-  filter: brightness(0.7);
-  transition: opacity 0.3s cubic-bezier(0.23, 1, 0.32, 1), filter 0.3s cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-.dark .series-list-container:has(.series-list-item:hover) .series-list-item:not(:hover) {
-  opacity: 0.28;
-  filter: brightness(0.45);
-}
-
+/* Series Hover Focus & Opacity Effect */
+.series-card,
 .series-list-item {
-  transition: opacity 0.3s cubic-bezier(0.23, 1, 0.32, 1), filter 0.3s cubic-bezier(0.23, 1, 0.32, 1), background-color 0.2s ease;
+  transition: opacity 0.25s cubic-bezier(0.23, 1, 0.32, 1);
+  will-change: opacity;
 }
 
+/* Whenever any card/item is hovered, all other cards/items drop to 50% opacity */
+.series-view-root:has(.series-card:hover) .series-card:not(:hover),
+.series-view-root:has(.series-list-item:hover) .series-list-item:not(:hover),
+.series-view-root[data-hovering="true"] .series-card:not(:hover),
+.series-view-root[data-hovering="true"] .series-list-item:not(:hover),
+.series-grid-container:has(.series-card:hover) .series-card:not(:hover),
+.series-list-container:has(.series-list-item:hover) .series-list-item:not(:hover) {
+  opacity: 0.5 !important;
+  filter: none !important;
+}
+
+.series-card:hover,
 .series-list-item:hover {
   opacity: 1 !important;
   filter: none !important;
+  z-index: 10;
 }
 
 /* Reduced Motion Accessibility */

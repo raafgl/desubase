@@ -1,17 +1,26 @@
 import { useTranslation } from '../context/LanguageContext';
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Manga } from '../types';
+import { Manga, MainView } from '../types';
 import { X, BarChart3, Layers, Building2, ChevronDown, ChevronUp } from 'lucide-react';
 import { useFocusTrap } from '../hooks/useFocusTrap';
+import { ModalMeshBackground } from './ModalMeshBackground';
 
 interface StatsContentProps {
   mangas: Manga[];
+  mainView?: MainView;
 }
 
-export const StatsContent: React.FC<StatsContentProps> = ({ mangas }) => {
+export const StatsContent: React.FC<StatsContentProps> = ({ mangas, mainView = 'database' }) => {
   const { t } = useTranslation();
   const [showAllPublishers, setShowAllPublishers] = useState(false);
+
+  const sectionActiveTextColor =
+    mainView === 'database'
+      ? 'text-[#7b75b4]'
+      : mainView === 'search'
+      ? 'text-[#207686]'
+      : 'text-[#f0867b]';
 
   const stats = useMemo(() => {
     const totalMangas = mangas.length;
@@ -102,36 +111,36 @@ export const StatsContent: React.FC<StatsContentProps> = ({ mangas }) => {
     : stats.publishersSorted.slice(0, 6);
 
   return (
-    <div className="space-y-8 pb-4">
+    <div className="space-y-8 pb-4 text-[#fffcef]">
       {/* Main Key Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 py-2 border-b border-neutral-300/70 dark:border-neutral-800 pb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 py-2 border-b border-[#fffcef]/30 pb-6">
         <div>
-          <span className="block text-[10px] font-mono uppercase tracking-[0.2em] text-neutral-500 dark:text-neutral-400 mb-1.5">
+          <span className="block text-[10px] font-mono uppercase tracking-[0.2em] text-[#fffcef]/80 mb-1.5">
             {t('totalEntries')}
           </span>
-          <span className="text-4xl sm:text-5xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100 tabular-nums">
+          <span className="text-4xl sm:text-5xl font-bold tracking-tight text-[#fffcef] tabular-nums">
             {stats.totalMangas}
           </span>
         </div>
 
-        <div className="sm:border-l border-neutral-300/70 dark:border-neutral-800 sm:pl-6">
-          <span className="block text-[10px] font-mono uppercase tracking-[0.2em] text-neutral-500 dark:text-neutral-400 mb-1.5">
+        <div className="sm:border-l border-[#fffcef]/30 sm:pl-6">
+          <span className="block text-[10px] font-mono uppercase tracking-[0.2em] text-[#fffcef]/80 mb-1.5">
             {t('totalVolumes')}
           </span>
-          <span className="text-4xl sm:text-5xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100 tabular-nums">
+          <span className="text-4xl sm:text-5xl font-bold tracking-tight text-[#fffcef] tabular-nums">
             {stats.totalVolumes}
           </span>
         </div>
 
-        <div className="sm:border-l border-neutral-300/70 dark:border-neutral-800 sm:pl-6">
-          <span className="block text-[10px] font-mono uppercase tracking-[0.2em] text-neutral-500 dark:text-neutral-400 mb-1.5">
+        <div className="sm:border-l border-[#fffcef]/30 sm:pl-6">
+          <span className="block text-[10px] font-mono uppercase tracking-[0.2em] text-[#fffcef]/80 mb-1.5">
             {t('averageScore')}
           </span>
           <div className="flex items-baseline gap-2">
-            <span className="text-4xl sm:text-5xl font-bold font-mono tracking-tight text-red-600 dark:text-red-500 tabular-nums">
+            <span className="text-4xl sm:text-5xl font-bold font-mono tracking-tight text-[#fffcef] tabular-nums">
               {stats.avgScore}
             </span>
-            <span className="text-sm font-mono text-neutral-500 dark:text-neutral-400">/ 10</span>
+            <span className="text-sm font-mono text-[#fffcef]/70">/ 10</span>
           </div>
         </div>
       </div>
@@ -139,7 +148,7 @@ export const StatsContent: React.FC<StatsContentProps> = ({ mangas }) => {
       {/* Score Distribution Chart */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h4 className="text-[10px] font-mono uppercase tracking-[0.2em] font-bold text-neutral-700 dark:text-neutral-300">
+          <h4 className="text-[10px] font-mono uppercase tracking-[0.2em] font-bold text-[#fffcef]">
             {t('scoreDistribution')}
           </h4>
         </div>
@@ -151,16 +160,16 @@ export const StatsContent: React.FC<StatsContentProps> = ({ mangas }) => {
             
             return (
               <div key={score} className="flex items-center gap-3 text-xs font-mono">
-                <span className="w-5 text-right font-bold text-neutral-700 dark:text-neutral-300 tabular-nums">
+                <span className="w-5 text-right font-bold text-[#fffcef] tabular-nums">
                   {score}
                 </span>
-                <div className="flex-1 h-3 bg-neutral-200 dark:bg-neutral-800/80 border border-neutral-300/60 dark:border-neutral-700/60 overflow-hidden">
+                <div className="flex-1 h-3 bg-black/20 border border-[#fffcef]/30 overflow-hidden">
                   <div 
-                    className="h-full bg-red-600 dark:bg-red-500 transition-all duration-500"
+                    className="h-full bg-[#fffcef] transition-all duration-500"
                     style={{ width: `${percentage}%` }}
                   />
                 </div>
-                <span className="w-8 text-right font-mono text-neutral-600 dark:text-neutral-400 tabular-nums">
+                <span className="w-8 text-right font-mono text-[#fffcef]/80 tabular-nums">
                   {count}
                 </span>
               </div>
@@ -171,31 +180,31 @@ export const StatsContent: React.FC<StatsContentProps> = ({ mangas }) => {
 
       {/* Demography Distribution */}
       {stats.demographiesSorted.length > 0 && (
-        <div className="pt-6 border-t border-neutral-300/70 dark:border-neutral-800 space-y-4">
+        <div className="pt-6 border-t border-[#fffcef]/30 space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Layers size={14} className="text-red-600 dark:text-red-500" />
-              <h4 className="text-[10px] font-mono uppercase tracking-[0.2em] font-bold text-neutral-700 dark:text-neutral-300">
+              <Layers size={14} className="text-[#fffcef]" />
+              <h4 className="text-[10px] font-mono uppercase tracking-[0.2em] font-bold text-[#fffcef]">
                 {t('demographyDistribution')}
               </h4>
             </div>
-            <span className="text-[10px] font-mono text-neutral-500 dark:text-neutral-400">
+            <span className="text-[10px] font-mono text-[#fffcef]/80">
               {stats.distinctDemographiesCount} {t('distinctDemographies')}
             </span>
           </div>
 
           {/* Demography Composite Proportional Bar */}
-          <div className="w-full h-3 bg-neutral-200 dark:bg-neutral-800/80 border border-neutral-300/60 dark:border-neutral-700/60 overflow-hidden flex">
+          <div className="w-full h-3 bg-black/20 border border-[#fffcef]/30 overflow-hidden flex">
             {stats.demographiesSorted.map((demo, idx) => {
-              const colors = [
-                'bg-red-600 dark:bg-red-500',
-                'bg-neutral-900 dark:bg-neutral-200',
-                'bg-neutral-500 dark:bg-neutral-500',
-                'bg-red-400 dark:bg-red-700',
-                'bg-neutral-400 dark:bg-neutral-600',
-                'bg-neutral-300 dark:bg-neutral-700',
+              const opacities = [
+                'bg-[#fffcef]',
+                'bg-[#fffcef]/80',
+                'bg-[#fffcef]/60',
+                'bg-[#fffcef]/45',
+                'bg-[#fffcef]/30',
+                'bg-[#fffcef]/20'
               ];
-              const color = colors[idx % colors.length];
+              const color = opacities[idx % opacities.length];
               return (
                 <div
                   key={demo.name}
@@ -212,25 +221,25 @@ export const StatsContent: React.FC<StatsContentProps> = ({ mangas }) => {
             {stats.demographiesSorted.map((demo) => (
               <div 
                 key={demo.name}
-                className="p-3 border border-neutral-300 dark:border-neutral-800 bg-white/40 dark:bg-neutral-900/30 flex flex-col justify-between gap-2"
+                className="p-3 border border-[#fffcef]/40 bg-[#fffcef]/10 backdrop-blur-sm flex flex-col justify-between gap-2"
               >
                 <div className="flex items-center justify-between min-w-0">
-                  <span className="font-bold text-xs uppercase tracking-wider text-neutral-900 dark:text-neutral-100 truncate">
+                  <span className="font-bold text-xs uppercase tracking-wider text-[#fffcef] truncate">
                     {demo.displayName}
                   </span>
-                  <span className="text-[11px] font-mono font-bold text-red-600 dark:text-red-400 px-1.5 py-0.5 bg-red-500/10 shrink-0">
+                  <span className={`text-[11px] font-mono font-bold bg-[#fffcef] ${sectionActiveTextColor} px-1.5 py-0.5 shrink-0`}>
                     {demo.percentage.toFixed(1)}%
                   </span>
                 </div>
 
-                <div className="w-full h-1.5 bg-neutral-200 dark:bg-neutral-800 overflow-hidden">
+                <div className="w-full h-1.5 bg-black/20 overflow-hidden">
                   <div 
-                    className="h-full bg-red-600 dark:bg-red-500 transition-all duration-500"
+                    className="h-full bg-[#fffcef] transition-all duration-500"
                     style={{ width: `${demo.percentage}%` }}
                   />
                 </div>
 
-                <div className="flex items-center justify-between text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
+                <div className="flex items-center justify-between text-[11px] font-mono text-[#fffcef]/80">
                   <span>
                     {demo.count} {demo.count === 1 ? t('entrySingle') : t('entriesCount')}
                   </span>
@@ -246,15 +255,15 @@ export const StatsContent: React.FC<StatsContentProps> = ({ mangas }) => {
 
       {/* Publisher Distribution */}
       {stats.publishersSorted.length > 0 && (
-        <div className="pt-6 border-t border-neutral-300/70 dark:border-neutral-800 space-y-4">
+        <div className="pt-6 border-t border-[#fffcef]/30 space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Building2 size={14} className="text-red-600 dark:text-red-500" />
-              <h4 className="text-[10px] font-mono uppercase tracking-[0.2em] font-bold text-neutral-700 dark:text-neutral-300">
+              <Building2 size={14} className="text-[#fffcef]" />
+              <h4 className="text-[10px] font-mono uppercase tracking-[0.2em] font-bold text-[#fffcef]">
                 {t('publisherDistribution')}
               </h4>
             </div>
-            <span className="text-[10px] font-mono text-neutral-500 dark:text-neutral-400">
+            <span className="text-[10px] font-mono text-[#fffcef]/80">
               {stats.distinctPublishersCount} {t('distinctPublishers')}
             </span>
           </div>
@@ -263,44 +272,38 @@ export const StatsContent: React.FC<StatsContentProps> = ({ mangas }) => {
             {visiblePublishers.map((pub, idx) => (
               <div 
                 key={pub.name}
-                className="p-3 border border-neutral-300 dark:border-neutral-800 bg-white/40 dark:bg-neutral-900/30 flex flex-col justify-between gap-2"
+                className="p-3 border border-[#fffcef]/40 bg-[#fffcef]/10 backdrop-blur-sm flex flex-col justify-between gap-2"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className={`text-[10px] font-mono font-bold px-1.5 py-0.5 shrink-0 ${
-                      idx === 0 
-                        ? 'bg-red-600 text-white' 
-                        : idx < 3
-                        ? 'bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900'
-                        : 'border border-neutral-300 dark:border-neutral-700 text-neutral-600 dark:text-neutral-400'
-                    }`}>
+                    <span className={`text-[10px] font-mono font-bold px-1.5 py-0.5 shrink-0 bg-[#fffcef] ${sectionActiveTextColor}`}>
                       #{idx + 1}
                     </span>
-                    <span className="font-bold text-xs uppercase tracking-wide text-neutral-900 dark:text-neutral-100 truncate">
+                    <span className="font-bold text-xs uppercase tracking-wide text-[#fffcef] truncate">
                       {pub.displayName}
                     </span>
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
                     {pub.avgScore && (
-                      <span className="text-[10px] font-mono font-bold text-neutral-700 dark:text-neutral-300 px-1.5 py-0.5 bg-neutral-200/80 dark:bg-neutral-800 border border-neutral-300/50 dark:border-neutral-700/50">
+                      <span className="text-[10px] font-mono font-bold text-[#fffcef] px-1.5 py-0.5 border border-[#fffcef]/40 bg-black/20">
                         ★ {pub.avgScore}
                       </span>
                     )}
-                    <span className="text-[11px] font-mono font-bold text-red-600 dark:text-red-400 px-1.5 py-0.5 bg-red-500/10">
+                    <span className="text-[11px] font-mono font-bold text-[#fffcef] px-1.5 py-0.5 border border-[#fffcef]/40 bg-black/20">
                       {pub.percentage.toFixed(1)}%
                     </span>
                   </div>
                 </div>
 
-                <div className="w-full h-1.5 bg-neutral-200 dark:bg-neutral-800 overflow-hidden">
+                <div className="w-full h-1.5 bg-black/20 overflow-hidden">
                   <div 
-                    className="h-full bg-neutral-900 dark:bg-neutral-200 transition-all duration-500"
+                    className="h-full bg-[#fffcef] transition-all duration-500"
                     style={{ width: `${(pub.count / (stats.publishersSorted[0]?.count || 1)) * 100}%` }}
                   />
                 </div>
 
-                <div className="flex items-center justify-between text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
+                <div className="flex items-center justify-between text-[11px] font-mono text-[#fffcef]/80">
                   <span>
                     {pub.count} {pub.count === 1 ? t('entrySingle') : t('entriesCount')}
                   </span>
@@ -317,7 +320,7 @@ export const StatsContent: React.FC<StatsContentProps> = ({ mangas }) => {
               <button
                 type="button"
                 onClick={() => setShowAllPublishers(!showAllPublishers)}
-                className="text-xs font-mono uppercase tracking-wider font-semibold text-neutral-700 dark:text-neutral-300 hover:text-red-600 dark:hover:text-red-400 border border-neutral-300 dark:border-neutral-800 px-4 py-2 bg-white/50 dark:bg-neutral-900/50 hover:border-neutral-400 dark:hover:border-neutral-700 transition-colors flex items-center gap-2 cursor-pointer"
+                className="text-xs font-mono uppercase tracking-wider font-semibold text-[#fffcef] border border-[#fffcef]/50 px-4 py-2 bg-black/20 hover:bg-[#fffcef]/20 transition-colors flex items-center gap-2 cursor-pointer active:scale-95"
               >
                 {showAllPublishers ? (
                   <>
@@ -338,16 +341,16 @@ export const StatsContent: React.FC<StatsContentProps> = ({ mangas }) => {
 
       {/* Reading Years Distribution */}
       {stats.yearsSorted.length > 0 && (
-        <div className="pt-6 border-t border-neutral-300/70 dark:border-neutral-800 space-y-3">
-          <h4 className="text-[10px] font-mono uppercase tracking-[0.2em] font-bold text-neutral-700 dark:text-neutral-300">
+        <div className="pt-6 border-t border-[#fffcef]/30 space-y-3">
+          <h4 className="text-[10px] font-mono uppercase tracking-[0.2em] font-bold text-[#fffcef]">
             {t('readingActivityByYear')}
           </h4>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
             {stats.yearsSorted.map(year => (
-              <div key={year} className="p-3 border border-neutral-300 dark:border-neutral-800 bg-white/40 dark:bg-neutral-900/30 flex items-center justify-between">
-                <span className="font-mono text-sm font-bold text-neutral-900 dark:text-neutral-100">{year}</span>
-                <span className="text-[11px] px-2 py-0.5 border border-neutral-300 dark:border-neutral-800 font-mono font-bold text-red-600 dark:text-red-400 bg-red-500/10">
+              <div key={year} className="p-3 border border-[#fffcef]/40 bg-[#fffcef]/10 backdrop-blur-sm flex items-center justify-between">
+                <span className="font-mono text-sm font-bold text-[#fffcef]">{year}</span>
+                <span className={`text-[11px] px-2 py-0.5 font-mono font-bold bg-[#fffcef] ${sectionActiveTextColor}`}>
                   {stats.yearCounts[year]} {stats.yearCounts[year] === 1 ? t('mangaUnit') : t('mangasUnit')}
                 </span>
               </div>
@@ -363,11 +366,19 @@ interface StatsModalProps {
   mangas: Manga[];
   isOpen: boolean;
   onClose: () => void;
+  mainView?: MainView;
 }
 
-export const StatsModal: React.FC<StatsModalProps> = ({ mangas, isOpen, onClose }) => {
+export const StatsModal: React.FC<StatsModalProps> = ({ mangas, isOpen, onClose, mainView = 'database' }) => {
   const modalRef = useFocusTrap(isOpen);
   const { t } = useTranslation();
+
+  const sectionActiveTextColor =
+    mainView === 'database'
+      ? 'text-[#7b75b4]'
+      : mainView === 'search'
+      ? 'text-[#207686]'
+      : 'text-[#f0867b]';
 
   useEffect(() => {
     if (isOpen) {
@@ -398,14 +409,16 @@ export const StatsModal: React.FC<StatsModalProps> = ({ mangas, isOpen, onClose 
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: 12 }}
             transition={{ duration: 0.35, ease: [0.5, 0, 0.25, 1] }}
-            className="w-full max-w-4xl bg-[#F5F5F3] dark:bg-[#0C0C0C] shadow-2xl border border-neutral-300 dark:border-neutral-800 rounded-none overflow-hidden flex flex-col my-auto relative max-h-[88vh]"
+            className="w-full max-w-4xl bg-transparent shadow-2xl border border-[#fffcef] rounded-none overflow-hidden flex flex-col my-auto relative max-h-[88vh] text-[#fffcef]"
             onClick={(e) => e.stopPropagation()}
           >
+            <ModalMeshBackground view={mainView} />
+
             {/* Modal Header Bar */}
-            <div className="h-12 border-b border-neutral-300 dark:border-neutral-800 px-6 sm:px-8 flex items-center justify-between bg-[#EBEBE9]/60 dark:bg-[#121212]/60 backdrop-blur shrink-0">
+            <div className="h-12 border-b border-[#fffcef] px-6 sm:px-8 flex items-center justify-between bg-[#fffcef]/10 backdrop-blur shrink-0 relative z-10">
               <div className="flex items-center gap-2">
-                <BarChart3 size={14} className="text-red-600 dark:text-red-500" />
-                <span className="text-xs font-bold uppercase tracking-[0.15em] text-neutral-900 dark:text-neutral-100">
+                <BarChart3 size={14} className="text-[#fffcef]" />
+                <span className="text-xs font-bold uppercase tracking-[0.15em] text-[#fffcef]">
                   {t('archiveStatistics')}
                 </span>
               </div>
@@ -413,7 +426,7 @@ export const StatsModal: React.FC<StatsModalProps> = ({ mangas, isOpen, onClose 
               <button
                 type="button"
                 onClick={onClose}
-                className="w-7 h-7 flex items-center justify-center border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-300 hover:text-neutral-950 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors active:scale-95"
+                className="w-7 h-7 flex items-center justify-center border border-[#fffcef] bg-transparent text-[#fffcef] hover:bg-[#fffcef]/20 transition-colors active:scale-95"
                 aria-label={t('close')}
               >
                 <X size={14} />
@@ -422,18 +435,18 @@ export const StatsModal: React.FC<StatsModalProps> = ({ mangas, isOpen, onClose 
 
             {/* Modal Body */}
             <div 
-              className="p-6 sm:p-8 md:p-10 overflow-y-auto flex-1 min-h-0 overscroll-contain" 
+              className="p-6 sm:p-8 md:p-10 overflow-y-auto flex-1 min-h-0 overscroll-contain relative z-10" 
               data-lenis-prevent
             >
-              <StatsContent mangas={mangas} />
+              <StatsContent mangas={mangas} mainView={mainView} />
             </div>
 
             {/* Modal Footer */}
-            <div className="px-6 sm:px-8 py-3.5 border-t border-neutral-300 dark:border-neutral-800 bg-[#EBEBE9]/40 dark:bg-[#121212]/40 flex justify-end shrink-0">
+            <div className="px-6 sm:px-8 py-3.5 border-t border-[#fffcef] bg-[#fffcef]/10 flex justify-end shrink-0 relative z-10">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-6 py-2 border border-neutral-300 dark:border-neutral-700 bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-950 text-xs font-bold uppercase tracking-[0.15em] hover:opacity-90 transition-opacity active:scale-95"
+                className={`px-6 py-2 border border-[#fffcef] bg-[#fffcef] ${sectionActiveTextColor} text-xs font-bold uppercase tracking-[0.15em] hover:opacity-90 transition-opacity active:scale-95`}
               >
                 {t('close')}
               </button>

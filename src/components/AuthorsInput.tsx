@@ -178,22 +178,18 @@ export const AuthorsInput: React.FC<AuthorsInputProps> = ({
       {/* Clean TAGS / CHIPS INPUT CONTAINER */}
       <div
         onClick={() => inputRef.current?.focus()}
-        className="relative min-h-[44px] flex flex-wrap items-center gap-2 border-b border-neutral-300 dark:border-neutral-700 pb-2 cursor-text focus-within:border-red-600 dark:focus-within:border-red-500 transition-colors pr-14"
+        className="relative min-h-[44px] flex flex-wrap items-center gap-2 border-b border-[#fffcef] pb-2 cursor-text focus-within:border-[#fffcef] transition-colors pr-14"
       >
         {/* Author Tags */}
         {authorsList.map((author, index) => {
-          const isKnown = existingAuthors.some(
-            (ea) => ea.toLowerCase() === author.toLowerCase()
-          );
-
           return (
             <span
               key={`${author}-${index}`}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-mono font-medium tracking-tight bg-neutral-100 dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 text-neutral-900 dark:text-neutral-100 group transition-all"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-mono font-medium tracking-tight bg-[#fffcef]/15 border border-[#fffcef] text-[#fffcef] group transition-all"
             >
               <User
                 size={12}
-                className={isKnown ? 'text-red-600 dark:text-red-500' : 'text-purple-600 dark:text-purple-400'}
+                className="text-[#fffcef]"
               />
               <span className="max-w-[200px] truncate">{author}</span>
               <button
@@ -203,7 +199,7 @@ export const AuthorsInput: React.FC<AuthorsInputProps> = ({
                   e.stopPropagation();
                   removeAuthor(index);
                 }}
-                className="text-neutral-400 hover:text-red-600 dark:hover:text-red-400 transition-colors p-0.5 ml-0.5 cursor-pointer"
+                className="text-[#fffcef]/70 hover:text-[#fffcef] hover:bg-[#fffcef]/20 transition-colors p-0.5 ml-0.5 cursor-pointer"
                 title={`${t('delete')} ${author}`}
               >
                 <X size={12} />
@@ -234,13 +230,13 @@ export const AuthorsInput: React.FC<AuthorsInputProps> = ({
             onKeyDown={handleKeyDown}
             onPaste={handlePaste}
             autoComplete="off"
-            className="w-full bg-transparent text-sm sm:text-base font-sans text-neutral-900 dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500 focus:outline-none"
+            className="w-full bg-transparent text-sm sm:text-base font-sans text-[#fffcef] placeholder-[#fffcef]/40 focus:outline-none"
             placeholder={authorsList.length === 0 ? '...' : ''}
           />
         </div>
 
         {/* Right Controls: Clear & Toggle Dropdown */}
-        <div className="absolute right-0 bottom-2.5 flex items-center gap-1 text-neutral-400">
+        <div className="absolute right-0 bottom-2.5 flex items-center gap-1 text-[#fffcef]">
           {(authorsList.length > 0 || inputValue) && (
             <button
               type="button"
@@ -251,7 +247,7 @@ export const AuthorsInput: React.FC<AuthorsInputProps> = ({
                 setInputValue('');
                 inputRef.current?.focus();
               }}
-              className="p-1 hover:text-neutral-900 dark:hover:text-white transition-colors cursor-pointer"
+              className="p-1 hover:opacity-75 transition-opacity cursor-pointer"
               title={t('clear')}
             >
               <X size={15} />
@@ -266,13 +262,13 @@ export const AuthorsInput: React.FC<AuthorsInputProps> = ({
               setIsOpen(!isOpen);
               inputRef.current?.focus();
             }}
-            className="p-1 hover:text-red-600 dark:hover:text-red-400 transition-colors cursor-pointer"
+            className="p-1 hover:opacity-75 transition-opacity cursor-pointer"
             title={t('toggleAuthorsList')}
           >
             <ChevronDown
               size={17}
-              className={`transition-transform duration-200 ${
-                isOpen ? 'rotate-180 text-red-600 dark:text-red-500' : ''
+              className={`transition-transform duration-200 text-[#fffcef] ${
+                isOpen ? 'rotate-180' : ''
               }`}
             />
           </button>
@@ -281,7 +277,7 @@ export const AuthorsInput: React.FC<AuthorsInputProps> = ({
 
       {/* Autocomplete Dropdown */}
       {isOpen && (
-        <div className="absolute z-50 left-0 right-0 mt-1 max-h-64 overflow-y-auto bg-white dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 shadow-2xl rounded-none divide-y divide-neutral-200 dark:divide-neutral-800">
+        <div className="absolute z-50 left-0 right-0 mt-1 max-h-64 overflow-y-auto bg-neutral-900/95 backdrop-blur-xl border border-[#fffcef] shadow-2xl rounded-none divide-y divide-[#fffcef]/20 text-[#fffcef]">
           {/* Option: Add as New Author if text doesn't match an existing one */}
           {isCustomNew && (
             <div
@@ -289,13 +285,13 @@ export const AuthorsInput: React.FC<AuthorsInputProps> = ({
                 commitAuthor(inputValue);
                 setIsOpen(false);
               }}
-              className={`p-3 cursor-pointer flex items-center justify-between gap-2 bg-purple-500/10 hover:bg-purple-500/20 text-purple-700 dark:text-purple-300 transition-colors ${
-                highlightedIndex === 0 ? 'ring-1 ring-inset ring-purple-500' : ''
+              className={`p-3 cursor-pointer flex items-center justify-between gap-2 bg-[#fffcef]/15 hover:bg-[#fffcef]/25 text-[#fffcef] transition-colors ${
+                highlightedIndex === 0 ? 'ring-1 ring-inset ring-[#fffcef]' : ''
               }`}
             >
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="p-1 border border-purple-500/30 bg-purple-500/20 shrink-0">
-                  <Plus size={14} className="text-purple-600 dark:text-purple-400" />
+                <div className="p-1 border border-[#fffcef]/40 bg-[#fffcef]/20 shrink-0">
+                  <Plus size={14} className="text-[#fffcef]" />
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-mono font-bold truncate">
@@ -303,7 +299,7 @@ export const AuthorsInput: React.FC<AuthorsInputProps> = ({
                   </p>
                 </div>
               </div>
-              <span className="text-[10px] font-mono uppercase tracking-wider font-bold px-1.5 py-0.5 border border-purple-500/30 shrink-0">
+              <span className="text-[10px] font-mono uppercase tracking-wider font-bold px-1.5 py-0.5 border border-[#fffcef]/40 shrink-0">
                 + {t('newTag')}
               </span>
             </div>
@@ -322,19 +318,19 @@ export const AuthorsInput: React.FC<AuthorsInputProps> = ({
                     commitAuthor(author);
                     setIsOpen(false);
                   }}
-                  className={`p-2.5 sm:p-3 cursor-pointer flex items-center justify-between gap-3 text-neutral-900 dark:text-neutral-100 transition-colors ${
+                  className={`p-2.5 sm:p-3 cursor-pointer flex items-center justify-between gap-3 text-[#fffcef] transition-colors ${
                     isHighlighted
-                      ? 'bg-neutral-100 dark:bg-neutral-800'
-                      : 'hover:bg-neutral-50 dark:hover:bg-neutral-900/60'
+                      ? 'bg-[#fffcef]/25 font-bold'
+                      : 'hover:bg-[#fffcef]/10'
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <User size={15} className="text-red-600 dark:text-red-500 shrink-0" />
+                    <User size={15} className="text-[#fffcef] shrink-0" />
                     <span className="text-sm font-sans truncate">{author}</span>
                   </div>
 
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-500 dark:text-neutral-400 flex items-center gap-1 shrink-0">
-                    <Check size={12} strokeWidth={2.5} className="text-emerald-600 dark:text-emerald-400" />
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-[#fffcef]/80 flex items-center gap-1 shrink-0 font-bold">
+                    <Check size={12} strokeWidth={2.5} className="text-[#fffcef]" />
                     {t('authorInCollection')}
                   </span>
                 </div>
@@ -342,7 +338,7 @@ export const AuthorsInput: React.FC<AuthorsInputProps> = ({
             })
           ) : (
             !isCustomNew && (
-              <div className="p-4 text-center text-xs font-mono text-neutral-500 dark:text-neutral-400">
+              <div className="p-4 text-center text-xs font-mono text-[#fffcef]/70">
                 {t('noAuthorsFound')}
               </div>
             )

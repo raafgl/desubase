@@ -22,6 +22,7 @@ import { DeleteAllModal } from './components/DeleteAllModal';
 import { MangaDetailModal } from './components/MangaDetailModal';
 import { Toast } from './components/Toast';
 import { ConfirmModal } from './components/ConfirmModal';
+import { MeshBackground } from './components/MeshBackground';
 import { Segment } from './components/QuickNavSidebar';
 import { parseAuthorsString } from './components/AuthorsInput';
 import { useTranslation } from './context/LanguageContext';
@@ -35,8 +36,8 @@ export default function App() {
   const [mangas, setMangas] = useState<Manga[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Main 3-Item Navigation: 'add' | 'database' | 'search'
-  const [mainView, setMainView] = useState<MainView>('database');
+  // Main 3-Item Navigation: 'add' | 'database' | 'search' (Defaulting to 'add' to showcase the new orange mesh)
+  const [mainView, setMainView] = useState<MainView>('add');
 
   // Database View Mode: 'grid' | 'list'
   const [viewMode, setViewMode] = useState<ViewMode>(() => {
@@ -124,15 +125,7 @@ export default function App() {
     });
   };
 
-  // Accent Color
-  const [accentColor, setAccentColor] = useState<string>(() => {
-    return localStorage.getItem('manga_db_accent_color') || '#dc2626';
-  });
 
-  useEffect(() => {
-    document.documentElement.style.setProperty('--accent-color', accentColor);
-    localStorage.setItem('manga_db_accent_color', accentColor);
-  }, [accentColor]);
 
   // Sync UI style & font attributes to HTML root
   useEffect(() => {
@@ -160,12 +153,7 @@ export default function App() {
 
   useEffect(() => {
     loadData();
-    const savedTheme = localStorage.getItem('manga_db_theme');
-    if (savedTheme === 'light') {
-      document.documentElement.classList.remove('dark');
-    } else {
-      document.documentElement.classList.add('dark');
-    }
+    document.documentElement.classList.remove('dark');
   }, []);
 
   const lenisRef = useRef<Lenis | null>(null);
@@ -593,11 +581,15 @@ export default function App() {
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      className="min-h-screen bg-[#F5F5F3] dark:bg-[#0C0C0C] text-[#141414] dark:text-[#EFEFEF] selection:bg-red-500/20 flex flex-col"
+      className="min-h-screen text-[#fffcef] selection:bg-[#fffcef]/20 flex flex-col relative"
     >
+      {/* Dynamic Animated Gradient Mesh Background with 4 moving tones & fine grain overlay */}
+      <MeshBackground view={mainView} />
+
       <LeftRailControls
         isExpanded={isFilterDrawerOpen}
         onToggleExpand={() => setIsFilterDrawerOpen(!isFilterDrawerOpen)}
+        mainView={mainView}
         isFilterDisabled={mainView !== 'database'}
         isViewModeDisabled={mainView === 'add'}
         viewMode={viewMode}
@@ -618,6 +610,7 @@ export default function App() {
       <RightRailControls
         isExpanded={isMenuDrawerOpen}
         onToggleExpand={() => setIsMenuDrawerOpen(!isMenuDrawerOpen)}
+        mainView={mainView}
         onForceSave={handleForceSave}
         currentPage={currentPage}
         totalPages={totalPages}
@@ -630,21 +623,20 @@ export default function App() {
         onOpenStats={() => setIsStatsOpen(true)}
         onOpenStyle={() => setIsStyleModalOpen(true)}
         onOpenDeleteAll={() => setIsDeleteAllOpen(true)}
-        accentColor={accentColor}
       />
 
       <div className="flex-1 flex flex-col min-h-screen lg:pl-[72px] lg:pr-[72px]">
-        {/* Upper Center Header at 72px with horizontal grey line */}
-        <header className="h-[72px] w-full border-b border-neutral-300 dark:border-neutral-800 flex items-center justify-between lg:justify-center px-4 sm:px-6 md:px-8 lg:px-12 bg-[#F5F5F3]/85 dark:bg-[#0C0C0C]/85 backdrop-blur-xl shrink-0">
+        {/* Upper Center Header at 72px with transparent background and #fffcef line */}
+        <header className="h-[72px] w-full border-b border-[#fffcef] flex items-center justify-between lg:justify-center px-4 sm:px-6 md:px-8 lg:px-12 bg-transparent shrink-0">
           {/* Left Drawer Mobile/Tablet Quick Button */}
           <div className="flex items-center gap-2 lg:hidden">
             <button
               type="button"
               onClick={() => setIsFilterDrawerOpen(true)}
-              className={`p-2.5 border transition-colors flex items-center gap-2 ${
+              className={`p-2.5 border border-[#fffcef] transition-colors flex items-center gap-2 ${
                 Boolean(filter.searchQuery || filter.selectedDemography || filter.selectedPublisher || filter.sortField !== 'score' || filter.sortOrder !== 'desc')
-                  ? 'bg-red-600 dark:bg-red-500 text-white border-red-600 dark:border-red-500'
-                  : 'bg-white dark:bg-neutral-900 border-neutral-300 dark:border-neutral-700 text-neutral-800 dark:text-neutral-200 hover:border-red-600'
+                  ? (mainView === 'database' ? 'bg-[#fffcef] text-[#7b75b4]' : mainView === 'search' ? 'bg-[#fffcef] text-[#207686]' : 'bg-[#fffcef] text-[#f0867b]')
+                  : 'bg-transparent text-[#fffcef] hover:bg-[#fffcef]/15'
               }`}
               title={t('filter')}
               aria-label={t('filter')}
@@ -656,7 +648,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => handleViewModeChange(viewMode === 'grid' ? 'list' : 'grid')}
-              className="p-2.5 border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 hover:border-red-600 transition-colors"
+              className="p-2.5 border border-[#fffcef] bg-transparent text-[#fffcef] hover:bg-[#fffcef]/15 transition-colors"
               title={`${t('view')}: ${viewMode === 'grid' ? t('list') : t('grid')}`}
               aria-label={t('view')}
             >
@@ -664,7 +656,7 @@ export default function App() {
             </button>
           </div>
 
-          <h1 className="text-xs sm:text-sm font-bold uppercase tracking-[0.25em] text-neutral-900 dark:text-white text-center truncate px-2">
+          <h1 className="text-xs sm:text-sm font-bold uppercase tracking-[0.25em] text-[#fffcef] text-center truncate px-2">
             {mainView === 'add'
               ? (t('addEntry') || 'Add Entry')
               : mainView === 'search'
@@ -677,7 +669,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setIsMenuDrawerOpen(true)}
-              className="p-2.5 border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 hover:border-red-600 transition-colors flex items-center gap-2"
+              className="p-2.5 border border-[#fffcef] bg-transparent text-[#fffcef] hover:bg-[#fffcef]/15 transition-colors flex items-center gap-2"
               title={t('menu')}
               aria-label={t('menu')}
             >
@@ -701,8 +693,8 @@ export default function App() {
                   exit={{ opacity: 0, transition: { duration: 0.5, ease: [0.5, 0, 0.25, 1] } }}
                   className="flex flex-col items-center justify-center py-32 space-y-4"
                 >
-                  <div className="w-10 h-10 border-2 border-red-600 border-t-transparent rounded-full animate-spin" />
-                  <span className="text-xs uppercase tracking-[0.2em] font-semibold opacity-50">
+                  <div className="w-10 h-10 border-2 border-[#fffcef] border-t-transparent rounded-full animate-spin" />
+                  <span className="text-xs uppercase tracking-[0.2em] font-semibold opacity-75 text-[#fffcef]">
                     {t('syncingArchive')}
                   </span>
                 </motion.div>
@@ -783,8 +775,6 @@ export default function App() {
       <StyleModal
         isOpen={isStyleModalOpen}
         onClose={() => setIsStyleModalOpen(false)}
-        accentColor={accentColor}
-        onAccentColorChange={setAccentColor}
         uiStyle={uiStyle}
         onUiStyleChange={setUiStyle}
         fontPreset={fontPreset}
@@ -797,6 +787,7 @@ export default function App() {
         }}
         gridColumns={gridColumns}
         onGridColumnsChange={handleGridColumnsChange}
+        mainView={mainView}
       />
 
       {/* 4. Delete Everything Modal */}
@@ -805,6 +796,7 @@ export default function App() {
         onClose={() => setIsDeleteAllOpen(false)}
         onConfirm={handleConfirmDeleteAll}
         itemCount={mangas.length}
+        mainView={mainView}
       />
 
       {/* 5. Add / Edit Modal (for editing existing entries) */}
@@ -818,6 +810,7 @@ export default function App() {
         onSave={handleSaveManga}
         existingPublishers={availablePublishers}
         existingAuthors={availableAuthors}
+        mainView={mainView}
       />
 
       {/* 6. Export Modal */}
@@ -825,6 +818,7 @@ export default function App() {
         mangas={filteredAndSortedMangas}
         isOpen={isExportOpen}
         onClose={() => setIsExportOpen(false)}
+        mainView={mainView}
       />
 
       {/* 7. Import Modal */}
@@ -832,6 +826,7 @@ export default function App() {
         isOpen={isImportOpen}
         onClose={() => setIsImportOpen(false)}
         onImportComplete={loadData}
+        mainView={mainView}
       />
 
       {/* 8. Backup Modal */}
@@ -839,6 +834,7 @@ export default function App() {
         isOpen={isBackupOpen}
         onClose={() => setIsBackupOpen(false)}
         onRestored={loadData}
+        mainView={mainView}
       />
 
       {/* 8b. Database Maintenance Modal */}
@@ -846,6 +842,7 @@ export default function App() {
         isOpen={isMaintenanceOpen}
         onClose={() => setIsMaintenanceOpen(false)}
         onUpdated={loadData}
+        mainView={mainView}
       />
 
       {/* 9. Single Manga Delete Confirm Modal */}
@@ -854,6 +851,7 @@ export default function App() {
         isOpen={!!deletingManga}
         onClose={() => setDeletingManga(null)}
         onConfirm={handleConfirmDelete}
+        mainView={mainView}
       />
 
       {/* 10. Statistics Modal */}
@@ -861,6 +859,7 @@ export default function App() {
         mangas={mangas}
         isOpen={isStatsOpen}
         onClose={() => setIsStatsOpen(false)}
+        mainView={mainView}
       />
 
       {/* 11. Manga Detail View Modal */}
@@ -870,10 +869,11 @@ export default function App() {
         onClose={() => setSelectedManga(null)}
         onEdit={handleOpenEdit}
         onDelete={handleDeleteManga}
+        mainView={mainView}
       />
 
       {/* 12. Toast Feedback Notification */}
-      <Toast toast={toast} onClose={() => setToast(null)} />
+      <Toast toast={toast} onClose={() => setToast(null)} mainView={mainView} />
     </motion.div>
   );
 }
