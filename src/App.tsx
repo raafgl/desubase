@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import Lenis from 'lenis';
-import { Manga, MangaFilter, ViewMode, MainView, ToastMessage, UiStylePreset, FontPreset, GridColumns } from './types';
+import { Manga, MangaFilter, ViewMode, MainView, ToastMessage, GridColumns, Segment } from './types';
 import { fetchAllMangas, saveManga, deleteManga, deleteAllMangas, forceSaveNow } from './services/api';
 
 import { FloatingNav } from './components/FloatingNav';
@@ -23,7 +23,6 @@ import { MangaDetailModal } from './components/MangaDetailModal';
 import { Toast } from './components/Toast';
 import { ConfirmModal } from './components/ConfirmModal';
 import { MeshBackground } from './components/MeshBackground';
-import { Segment } from './components/QuickNavSidebar';
 import { parseAuthorsString } from './components/AuthorsInput';
 import { useTranslation } from './context/LanguageContext';
 import { SlidersHorizontal, LayoutGrid, LayoutList, Menu } from 'lucide-react';
@@ -42,15 +41,6 @@ export default function App() {
   // Database View Mode: 'grid' | 'list'
   const [viewMode, setViewMode] = useState<ViewMode>(() => {
     return (localStorage.getItem('manga_db_view_mode') as ViewMode) || 'grid';
-  });
-
-  // Visual UI Style & Font Preset System
-  const [uiStyle, setUiStyle] = useState<UiStylePreset>(() => {
-    return (localStorage.getItem('manga_db_ui_style') as UiStylePreset) || 'modular';
-  });
-
-  const [fontPreset, setFontPreset] = useState<FontPreset>(() => {
-    return (localStorage.getItem('manga_db_font_preset') as FontPreset) || 'plus-jakarta';
   });
 
   // Filter & Sorting state
@@ -127,17 +117,6 @@ export default function App() {
 
 
 
-  // Sync UI style & font attributes to HTML root
-  useEffect(() => {
-    document.documentElement.setAttribute('data-ui-style', uiStyle);
-    localStorage.setItem('manga_db_ui_style', uiStyle);
-  }, [uiStyle]);
-
-  useEffect(() => {
-    document.documentElement.setAttribute('data-font', fontPreset);
-    localStorage.setItem('manga_db_font_preset', fontPreset);
-  }, [fontPreset]);
-
   // Load Data
   const loadData = async () => {
     setIsLoading(true);
@@ -162,7 +141,10 @@ export default function App() {
 
   // Lenis smooth scrolling
   useEffect(() => {
+    // autoRaf lets Lenis own its rAF loop and stop it on destroy
+    // (the previous hand-rolled loop kept running after unmount).
     const lenis = new Lenis({
+      autoRaf: true,
       duration: 1.2,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       orientation: 'vertical',
@@ -184,13 +166,6 @@ export default function App() {
     });
 
     lenisRef.current = lenis;
-
-    function raf(time: number) {
-      lenis.raf(time);
-      requestAnimationFrame(raf);
-    }
-
-    requestAnimationFrame(raf);
 
     return () => {
       lenis.destroy();
@@ -775,10 +750,6 @@ export default function App() {
       <StyleModal
         isOpen={isStyleModalOpen}
         onClose={() => setIsStyleModalOpen(false)}
-        uiStyle={uiStyle}
-        onUiStyleChange={setUiStyle}
-        fontPreset={fontPreset}
-        onFontPresetChange={setFontPreset}
         itemsPerPage={itemsPerPage}
         onItemsPerPageChange={(val) => {
           setItemsPerPage(val);

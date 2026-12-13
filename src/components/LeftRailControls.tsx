@@ -2,7 +2,7 @@ import React, { useMemo, useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { SlidersHorizontal, LayoutGrid, LayoutList, X, ChevronDown, ArrowUp, ArrowDown, ArrowUpDown, Users, Library, Search } from 'lucide-react';
 import { ViewMode, MangaFilter, SortField, Manga, GridColumns, MainView } from '../types';
-import { Segment } from './QuickNavSidebar';
+import { Segment } from '../types';
 import { useTranslation } from '../context/LanguageContext';
 import { RailMeshBackground } from './RailMeshBackground';
 

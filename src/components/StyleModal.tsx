@@ -12,10 +12,6 @@ interface StyleModalProps {
   accentColor?: string;
   onAccentColorChange?: (color: string) => void;
   // Optional props for backward compatibility
-  uiStyle?: any;
-  onUiStyleChange?: (style: any) => void;
-  fontPreset?: any;
-  onFontPresetChange?: (font: any) => void;
   itemsPerPage?: number | 'all';
   onItemsPerPageChange?: (val: number | 'all') => void;
   gridColumns?: GridColumns;

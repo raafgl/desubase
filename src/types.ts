@@ -1,9 +1,5 @@
 export type Demography = 'Shonen' | 'Shojo' | 'Seinen' | 'Josei' | 'Kodomo' | '';
 
-export type UiStylePreset = 'modular' | 'brutalist' | 'editorial' | 'classic';
-
-export type FontPreset = 'plus-jakarta' | 'space-grotesk' | 'syne' | 'dm-sans';
-
 export interface Manga {
   id: string;
   coverImage: string;
@@ -82,4 +78,12 @@ export interface ImportedMetadata {
   magazine?: string;
   publicationYear?: number;
   status?: string;
+}
+
+/** A quick-navigation section in the database view (e.g. all mangas scored 9). */
+export interface Segment {
+  key: string;
+  label: string;
+  count: number;
+  page?: number;
 }

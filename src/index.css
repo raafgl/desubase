@@ -30,6 +30,7 @@
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   transform: translateZ(0);
+  will-change: transform, opacity;
 }
 
 .mesh-orb-ivory {
@@ -187,8 +188,9 @@ body {
 }
 
 .stagger-item {
+  /* No permanent will-change: the animation promotes the layer while it runs,
+     and keeping one GPU layer per card forever costs memory on big collections. */
   animation: staggerFadeIn 0.5s cubic-bezier(0.215, 0.61, 0.355, 1) backwards;
-  will-change: transform, opacity;
 }
 
 /* Modular Grid crosshair decorators */
@@ -253,7 +255,6 @@ html.lenis, html.lenis body {
 .series-card,
 .series-list-item {
   transition: opacity 0.25s cubic-bezier(0.23, 1, 0.32, 1);
-  will-change: opacity;
 }
 
 /* Whenever any card/item is hovered, all other cards/items drop to 50% opacity */
