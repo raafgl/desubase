@@ -42,6 +42,16 @@ export const DeleteAllModal: React.FC<DeleteAllModalProps> = ({
     return () => { document.body.style.overflow = 'unset'; };
   }, [isOpen]);
 
+  // Escape cancels, like every other modal (it never confirms the deletion).
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isDeleting) onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isDeleting, onClose]);
+
   const handleConfirm = async () => {
     if (isDeleting) return;
     setIsDeleting(true);
