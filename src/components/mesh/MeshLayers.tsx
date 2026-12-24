@@ -1,5 +1,7 @@
 import React, { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { MainView } from '../../types';
+import type { MainView } from '../../types';
+import { DUR } from '../../lib/motion';
+import { useMode } from '../../lib/theme';
 import { blurredDiscGradient, GLOW_REACH_SIGMAS } from './blurProfile';
 import { MESH_PALETTES, MESH_VIEWS, MeshVariant, NOISE_SIZES, ORB_LAYOUTS, OrbSpec } from './meshTheme';
 import noiseUrl from '../../assets/images/noise.webp';
@@ -81,31 +83,34 @@ GlowOrb.displayName = 'GlowOrb';
 /* One palette layer (base gradient + texture + 5 orbs)                */
 /* ------------------------------------------------------------------ */
 
-const PaletteLayer: React.FC<{ view: MainView; variant: MeshVariant; isSm: boolean }> = memo(({ view, variant, isSm }) => {
-  const palette = MESH_PALETTES[view];
-  const orbs = ORB_LAYOUTS[variant];
-  return (
-    <>
-      <div
-        className={`absolute inset-0 bg-gradient-to-br ${
-          variant === 'page' ? palette.pageGradient : palette.modalGradient
-        }`}
-      />
-      {palette.textured && (
+const PaletteLayer: React.FC<{ view: MainView; variant: MeshVariant; isSm: boolean }> = memo(
+  ({ view, variant, isSm }) => {
+    const mode = useMode();
+    const palette = MESH_PALETTES[view];
+    const orbs = ORB_LAYOUTS[variant];
+    return (
+      <>
         <div
-          className={`absolute inset-0 mix-blend-soft-light bg-cover bg-center ${variant === 'page' ? 'opacity-20' : 'opacity-15'}`}
-          style={{ backgroundImage: `url(${textureUrl})` }}
+          className={`absolute inset-0 bg-gradient-to-br ${
+            variant === 'page' ? palette.pageGradient : palette.modalGradient
+          }`}
         />
-      )}
-      {orbs.map((spec, i) => (
-        <GlowOrb key={i} spec={spec} color={palette.orbs[i]} isSm={isSm} />
-      ))}
-    </>
-  );
-});
+        {palette.textured && (
+          <div
+            className={`absolute inset-0 mix-blend-soft-light bg-cover bg-center ${variant === 'page' ? 'opacity-20' : 'opacity-15'}`}
+            style={{ backgroundImage: `url(${textureUrl})` }}
+          />
+        )}
+        {orbs.map((spec, i) => (
+          <GlowOrb key={i} spec={spec} color={palette.orbs[mode][i]} isSm={isSm} />
+        ))}
+      </>
+    );
+  }
+);
 PaletteLayer.displayName = 'PaletteLayer';
 
-const NoiseOverlay: React.FC<{ variant: MeshVariant }> = ({ variant }) => {
+export const NoiseOverlay: React.FC<{ variant: MeshVariant }> = ({ variant }) => {
   const [big, small] = NOISE_SIZES[variant];
   return (
     <>
@@ -125,34 +130,38 @@ const NoiseOverlay: React.FC<{ variant: MeshVariant }> = ({ variant }) => {
 /* Full-viewport mesh (page background and rail slices)                */
 /* ------------------------------------------------------------------ */
 
+/** Section colours cross-fade at the same pace everywhere, so the page changes in unison. */
+const FADE_MS = DUR.scene * 1000;
+
 interface ViewportMeshProps {
   view: MainView;
-  /** Cross-fade duration between views, ms. */
-  fadeMs: number;
-  /** When false, nothing but the flat base colour is rendered. */
-  active?: boolean;
+  withNoise?: boolean;
 }
 
 /**
- * Only the active palette (plus the one fading out) renders orbs. Previously
- * all three palettes animated permanently, two of them at opacity 0.
+ * Only the active palette (plus the one fading out) renders orbs. The incoming
+ * layer fades in on top while the outgoing one stays opaque underneath.
  */
-export const ViewportMesh: React.FC<ViewportMeshProps> = memo(({ view, fadeMs, active = true }) => {
+export const ViewportMesh: React.FC<ViewportMeshProps> = memo(({ view, withNoise = true }) => {
   const isSm = useIsSm();
-  const alive = useAliveSet<MainView>(active ? view : null, fadeMs);
+  const alive = useAliveSet<MainView>(view, FADE_MS);
   return (
-    <>
+    <div className="ds-mesh">
       {MESH_VIEWS.map((v) => (
         <div
           key={v}
-          className="absolute inset-0 transition-opacity ease-in-out"
-          style={{ opacity: v === view ? 1 : 0, transitionDuration: `${fadeMs}ms` }}
+          className={`ds-mesh__l ${MESH_PALETTES[v].pageBg}`}
+          style={
+            v === view
+              ? { opacity: 1, zIndex: 0, transition: `opacity ${FADE_MS}ms cubic-bezier(.645,.045,.355,1)` }
+              : { opacity: 0, zIndex: -1, transition: `opacity 0s linear ${FADE_MS}ms` }
+          }
         >
           {alive.has(v) && <PaletteLayer view={v} variant="page" isSm={isSm} />}
         </div>
       ))}
-      {(active || alive.size > 0) && <NoiseOverlay variant="page" />}
-    </>
+      {withNoise && <NoiseOverlay variant="page" />}
+    </div>
   );
 });
 ViewportMesh.displayName = 'ViewportMesh';
@@ -164,10 +173,19 @@ export const ModalMesh: React.FC<{ view: MainView }> = memo(({ view }) => {
     <>
       <PaletteLayer view={view} variant="modal" isSm={isSm} />
       <NoiseOverlay variant="modal" />
-      <div className="absolute inset-0 pointer-events-none bg-black/10" />
+      <div className="absolute inset-0 pointer-events-none bg-[var(--deep)]/25" />
     </>
   );
 });
 ModalMesh.displayName = 'ModalMesh';
 
-export { useAliveSet };
+/** Slice of the viewport mesh painted behind a rail, so the rail matches the page exactly. */
+export const RailMesh: React.FC<{ view: MainView; side: 'left' | 'right' }> = memo(({ view, side }) => (
+  <div
+    className={`absolute top-0 ${side === 'left' ? 'left-0' : 'right-0'} w-screen h-screen pointer-events-none overflow-hidden select-none ${MESH_PALETTES[view].pageBg}`}
+    aria-hidden="true"
+  >
+    <ViewportMesh view={view} />
+  </div>
+));
+RailMesh.displayName = 'RailMesh';

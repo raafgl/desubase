@@ -1,0 +1,107 @@
+import { type ComponentType, type CSSProperties, type KeyboardEvent, memo } from 'react';
+import { countVolumes, useTranslation } from '../../i18n';
+import type { Manga } from '../../types';
+import { Icon } from '../ui/Icon';
+import { Cover } from './Cover';
+
+export interface SeriesItemProps {
+  manga: Manga;
+  /** Address of its cover, empty while it is on the way. */
+  cover: string;
+  /** Position on the page, for the staggered entrance. */
+  index: number;
+  onOpen: (manga: Manga) => void;
+}
+
+/** Everything both presentations share: opening, spoken name and entrance. */
+function useItem({ manga, index, onOpen }: SeriesItemProps) {
+  const { t } = useTranslation();
+  const score = Math.round(manga.score);
+  return {
+    t,
+    score,
+    props: {
+      role: 'button',
+      tabIndex: 0,
+      'data-id': manga.id,
+      'aria-label': `${manga.title}, ${manga.authors}. ${t('score')} ${score}, ${manga.readingYear}`,
+      style: { animationDelay: `${Math.min(index, 12) * 40}ms` } as CSSProperties,
+      onClick: () => onOpen(manga),
+      onKeyDown: (event: KeyboardEvent) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        onOpen(manga);
+      },
+    },
+  };
+}
+
+const same = (a: SeriesItemProps, b: SeriesItemProps) =>
+  a.manga.id === b.manga.id &&
+  a.manga.updatedAt === b.manga.updatedAt &&
+  a.manga.rev === b.manga.rev &&
+  a.cover === b.cover &&
+  a.index === b.index &&
+  a.onOpen === b.onOpen;
+
+export const SeriesCard: ComponentType<SeriesItemProps> = memo((item: SeriesItemProps) => {
+  const { manga, cover } = item;
+  const { t, score, props } = useItem(item);
+  return (
+    <div {...props} className="stagger-item series-card group relative flex flex-col cursor-pointer">
+      <div className="relative w-full overflow-hidden bg-transparent mb-3.5 aspect-[2/3] border border-[#fffcef] rounded-none">
+        <Cover manga={manga} src={cover} />
+        <div className="series-card__strip">
+          <span>
+            <span className="font-mono">{manga.readingYear}</span>
+            <span className="truncate">{[manga.publisher, manga.demography].filter(Boolean).join(' · ')}</span>
+          </span>
+          <Icon name="arrow-right" size={16} />
+        </div>
+        <div className="series-card__score ds-badge">
+          <Icon name="star" size={16} />
+          {score}
+        </div>
+      </div>
+      <div className="relative flex flex-col flex-1 px-1 pb-3">
+        <span className="series-card__rule" />
+        <h3 className="series-card__title" title={manga.title}>
+          {manga.title}
+        </h3>
+        <div className="series-card__foot">
+          <p title={manga.authors}>{manga.authors}</p>
+          <p>
+            <span className="font-mono">{String(manga.volumes).padStart(2, '0')}</span>{' '}
+            {t(manga.volumes === 1 ? 'volumeOne' : 'volumeMany')}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}, same);
+
+export const SeriesRow: ComponentType<SeriesItemProps> = memo((item: SeriesItemProps) => {
+  const { manga, cover } = item;
+  const { t, score, props } = useItem(item);
+  return (
+    <div {...props} className="stagger-item series-list-item series-row ui-hover">
+      <div className="series-row__cover">
+        <Cover manga={manga} src={cover} />
+      </div>
+      <h3 className="series-row__title">{manga.title}</h3>
+      <div className="series-row__who">
+        <span title={manga.authors}>{manga.authors}</span>
+        <small title={manga.publisher}>{manga.publisher}</small>
+      </div>
+      <small className="series-row__demography">{manga.demography}</small>
+      <div className="series-row__when">
+        <span className="font-mono">{manga.readingYear}</span>
+        <small>{countVolumes(t, manga.volumes)}</small>
+      </div>
+      <div className="ds-badge">
+        <Icon name="star" size={16} />
+        {score}
+      </div>
+    </div>
+  );
+}, same);
