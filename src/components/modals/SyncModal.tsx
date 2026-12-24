@@ -11,7 +11,7 @@ const REPOSITORY_NAME = 'desubase-datos';
 const NEW_REPOSITORY_URL = `https://github.com/new?name=${REPOSITORY_NAME}&visibility=private`;
 /** A year is the longest a key with an expiry date can last. */
 const NEW_KEY_URL =
-  'https://github.com/settings/personal-access-tokens/new?name=Desubase&contents=write&expires_in=366';
+  'https://github.com/settings/personal-access-tokens/new?name=Desubase&contents=write&expires_in=365';
 
 const PROBLEMS: Record<SyncProblem, StringKey> = {
   auth: 'problemAuth',
