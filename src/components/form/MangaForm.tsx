@@ -1,0 +1,177 @@
+import type { ReactNode } from 'react';
+import { type StringKey, useTranslation } from '../../i18n';
+import { type FieldName, LAST_YEAR } from '../../lib/mangaForm';
+import { sameTitle, splitAuthors, uniqueSorted } from '../../lib/text';
+import { DEMOGRAPHIES, type Manga } from '../../types';
+import { Icon } from '../ui/Icon';
+import { CoverField } from './CoverField';
+import { AuthorsInput, PublisherInput } from './NameInputs';
+import { fieldId, type useMangaForm } from './useMangaForm';
+
+interface FieldProps {
+  name: FieldName;
+  label: string;
+  className: string;
+  required?: boolean;
+  error?: StringKey;
+  children: ReactNode;
+}
+
+const errorId = (name: FieldName) => `${fieldId(name)}-error`;
+
+function Field({ name, label, className, required = true, error, children }: FieldProps) {
+  const { t } = useTranslation();
+  return (
+    <div className={`ds-f ds-f--${className} ${error ? 'is-wrong' : ''}`}>
+      <label htmlFor={fieldId(name)}>
+        {label}
+        {required && <span aria-hidden="true"> *</span>}
+      </label>
+      {children}
+      {error && (
+        <p id={errorId(name)} role="alert" className="ds-hint">
+          {t(error, { max: LAST_YEAR })}
+        </p>
+      )}
+    </div>
+  );
+}
+
+interface MangaFormProps {
+  id: string;
+  form: ReturnType<typeof useMangaForm>;
+  onSubmit: () => void;
+  mangas: Manga[];
+  /** The series being edited, which is not a duplicate of itself. */
+  editingId?: string;
+}
+
+/** The form of "Add" and of "Edit". */
+export function MangaForm({ id, form, onSubmit, mangas, editingId }: MangaFormProps) {
+  const { t } = useTranslation();
+  const { values, errors, set } = form;
+  const publishers = uniqueSorted(mangas.map((manga) => manga.publisher));
+  const authors = uniqueSorted(mangas.flatMap((manga) => splitAuthors(manga.authors)));
+  const duplicate =
+    values.title.trim() && mangas.find((manga) => manga.id !== editingId && sameTitle(manga.title, values.title));
+
+  const props = (name: FieldName) => ({
+    id: fieldId(name),
+    value: values[name],
+    'aria-required': true,
+    'aria-invalid': !!errors[name],
+    'aria-describedby': errors[name] ? errorId(name) : undefined,
+  });
+  const nameProps = (name: FieldName) => ({
+    id: fieldId(name),
+    value: values[name],
+    onChange: (value: string) => set(name, value),
+    invalid: !!errors[name],
+    describedBy: errors[name] ? errorId(name) : undefined,
+  });
+  const digits = (text: string, length: number) => text.replace(/\D/g, '').slice(0, length);
+  const stepYear = (step: number) =>
+    set('readingYear', String(Math.min(LAST_YEAR, Math.max(1900, (Number(values.readingYear) || LAST_YEAR) + step))));
+
+  return (
+    <form
+      id={id}
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit();
+      }}
+    >
+      <div className="ds-form">
+        <CoverField value={values.coverImage} onChange={(coverImage) => set('coverImage', coverImage)} />
+        <div className="ds-form__grid">
+          <Field name="title" label={t('title')} className="title" error={errors.title}>
+            <input
+              type="text"
+              {...props('title')}
+              onChange={(event) => set('title', event.target.value)}
+              placeholder={t('exampleTitle')}
+              autoComplete="off"
+            />
+            {duplicate && (
+              <p role="status" className="ds-hint">
+                {t('duplicate', {
+                  name: [duplicate.title, duplicate.authors, duplicate.readingYear].filter(Boolean).join(' · '),
+                })}
+              </p>
+            )}
+          </Field>
+          <Field name="authors" label={t('authors')} className="authors" error={errors.authors}>
+            <AuthorsInput {...nameProps('authors')} options={authors} placeholder={t('exampleAuthor')} />
+          </Field>
+          <Field name="publisher" label={t('publisher')} className="publisher" error={errors.publisher}>
+            <PublisherInput {...nameProps('publisher')} options={publishers} placeholder={t('examplePublisher')} />
+          </Field>
+          <Field name="volumes" label={t('volumes')} className="volumes" error={errors.volumes}>
+            <input
+              type="text"
+              inputMode="numeric"
+              {...props('volumes')}
+              onChange={(event) => set('volumes', digits(event.target.value, 4))}
+              placeholder="18"
+              autoComplete="off"
+            />
+          </Field>
+          <Field name="score" label={t('score')} className="score" error={errors.score}>
+            <select {...props('score')} onChange={(event) => set('score', event.target.value)}>
+              <option value="" disabled>
+                {t('chooseScore')}
+              </option>
+              {Array.from({ length: 11 }, (_, i) => (
+                <option key={i}>{10 - i}</option>
+              ))}
+            </select>
+          </Field>
+          <Field name="demography" label={t('demography')} className="demography" error={errors.demography}>
+            <select {...props('demography')} onChange={(event) => set('demography', event.target.value)}>
+              <option value="" disabled>
+                {t('chooseDemography')}
+              </option>
+              {/* An imported series may have one that is not in the usual list. */}
+              {[...new Set([...DEMOGRAPHIES, values.demography].filter(Boolean))].map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+            </select>
+          </Field>
+          <Field name="readingYear" label={t('readingYear')} className="year" error={errors.readingYear}>
+            <div className="ds-year">
+              <input
+                type="text"
+                inputMode="numeric"
+                {...props('readingYear')}
+                onChange={(event) => set('readingYear', digits(event.target.value, 4))}
+                placeholder={String(new Date().getFullYear())}
+                autoComplete="off"
+              />
+              <button
+                type="button"
+                onClick={() => stepYear(-1)}
+                className="ds-step ui-hover"
+                aria-label={t('previousYear')}
+              >
+                <Icon name="minus" size={16} />
+              </button>
+              <button type="button" onClick={() => stepYear(1)} className="ds-step ui-hover" aria-label={t('nextYear')}>
+                <Icon name="plus" size={16} />
+              </button>
+            </div>
+          </Field>
+          <Field name="notes" label={t('notes')} className="notes" required={false}>
+            <textarea
+              id={fieldId('notes')}
+              rows={4}
+              value={values.notes}
+              onChange={(event) => set('notes', event.target.value)}
+              placeholder={t('exampleNotes')}
+            />
+          </Field>
+        </div>
+      </div>
+    </form>
+  );
+}

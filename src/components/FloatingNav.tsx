@@ -1,89 +1,82 @@
-import React from 'react';
-import { motion } from 'motion/react';
-import { MainView } from '../types';
-import { useTranslation } from '../context/LanguageContext';
-import { Plus, Database, Search } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { useIsPhone } from '../hooks/useMediaQuery';
+import { countSeries, useTranslation } from '../i18n';
+import { DUR, EASE, reducedMotion } from '../lib/motion';
+import type { MainView } from '../types';
+import { SECTION_ICONS } from './ui/Brand';
+import { Icon } from './ui/Icon';
+
+const SECTIONS: MainView[] = ['add', 'database', 'search'];
+
+const entrance = {
+  initial: { opacity: 0, y: 24 },
+  animate: { opacity: 1, y: 0, transition: { duration: DUR.scene, ease: EASE.reveal, delay: 0.3 } },
+};
 
 interface FloatingNavProps {
-  mainView: MainView;
-  onMainViewChange: (view: MainView) => void;
-  filteredCount?: number;
-  totalCount?: number;
+  view: MainView;
+  onView: (view: MainView) => void;
+  count: number;
+  /** Form of "Add", which on a phone is saved from here. */
+  addFormId: string;
+  onCancelAdd: () => void;
 }
 
-export const FloatingNav: React.FC<FloatingNavProps> = ({
-  mainView,
-  onMainViewChange,
-  filteredCount,
-  totalCount
-}) => {
+/** The three sections, always within reach. */
+export function FloatingNav({ view, onView, count, addFormId, onCancelAdd }: FloatingNavProps) {
   const { t } = useTranslation();
-  const displayCount = totalCount !== undefined ? totalCount : filteredCount;
-
+  const isPhone = useIsPhone();
   return (
-    <div className="fixed bottom-4 sm:bottom-6 md:bottom-8 left-1/2 -translate-x-1/2 z-40 pointer-events-none px-3 w-full max-w-sm sm:max-w-md md:max-w-lg flex justify-center">
-      <motion.nav
-        initial={{ opacity: 0, y: 15 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, ease: [0.23, 1, 0.32, 1] }}
-        className="pointer-events-auto h-[48px] sm:h-[56px] flex items-stretch border border-[#fffcef] bg-[#fffcef]/10 backdrop-blur-xl shadow-2xl overflow-hidden divide-x divide-[#fffcef] rounded-none w-full sm:w-auto text-[#fffcef]"
-      >
-        {/* 1. Add View Button */}
-        <button
-          type="button"
-          onClick={() => onMainViewChange('add')}
-          className={`flex-1 sm:flex-initial sm:w-32 md:w-36 flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 h-full text-[11px] sm:text-xs uppercase tracking-[0.15em] transition-colors duration-200 outline-none select-none ${
-            mainView === 'add'
-              ? 'bg-[#fffcef] text-[#f0867b] font-bold'
-              : 'bg-transparent text-[#fffcef] hover:bg-[#fffcef]/15 font-medium'
-          }`}
-          title={t('addNewManga')}
-        >
-          <Plus size={14} strokeWidth={2.2} />
-          <span>{t('add')}</span>
-        </button>
-
-        {/* 2. Database View Button */}
-        <button
-          type="button"
-          onClick={() => onMainViewChange('database')}
-          className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 sm:gap-2.5 px-4 sm:px-8 h-full text-[11px] sm:text-xs uppercase tracking-[0.15em] transition-colors duration-200 outline-none select-none ${
-            mainView === 'database'
-              ? 'bg-[#fffcef] text-[#7b75b4] font-bold'
-              : 'bg-transparent text-[#fffcef] hover:bg-[#fffcef]/15 font-medium'
-          }`}
-          title={t('databaseView')}
-        >
-          <Database size={14} strokeWidth={2} />
-          <span>{t('database')}</span>
-          {displayCount !== undefined && (
-            <span
-              className={`text-[9px] sm:text-[10px] px-1 sm:px-1.5 py-0.5 font-mono tabular-nums transition-colors ${
-                mainView === 'database'
-                  ? 'bg-[#7b75b4]/20 text-[#7b75b4] font-bold'
-                  : 'bg-[#fffcef]/20 text-[#fffcef]'
-              }`}
+    <div className="ds-dock">
+      <motion.nav aria-label={t('sections')} {...entrance} className="ds-nav backdrop-blur-md">
+        {SECTIONS.map((section) => {
+          const isActive = section === view;
+          const SectionIcon = SECTION_ICONS[section];
+          return (
+            <button
+              key={section}
+              type="button"
+              onClick={() => onView(section)}
+              aria-current={isActive ? 'page' : undefined}
+              className={isActive ? '' : 'ui-hover'}
             >
-              {displayCount}
-            </span>
-          )}
-        </button>
-
-        {/* 3. Search View Button */}
-        <button
-          type="button"
-          onClick={() => onMainViewChange('search')}
-          className={`flex-1 sm:flex-initial sm:w-32 md:w-36 flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 h-full text-[11px] sm:text-xs uppercase tracking-[0.15em] transition-colors duration-200 outline-none select-none ${
-            mainView === 'search'
-              ? 'bg-[#fffcef] text-[#207686] font-bold'
-              : 'bg-transparent text-[#fffcef] hover:bg-[#fffcef]/15 font-medium'
-          }`}
-          title={t('searchArchive')}
-        >
-          <Search size={14} strokeWidth={2} />
-          <span>{t('search')}</span>
-        </button>
+              {isActive && (
+                <motion.span
+                  layoutId="nav-active"
+                  aria-hidden="true"
+                  className="ds-nav__on"
+                  transition={{ duration: DUR.scene, ease: EASE.page }}
+                />
+              )}
+              <SectionIcon size={isPhone ? 22 : 14} aria-hidden="true" />
+              <span className="ds-nav__l">{t(section)}</span>
+              {section === 'database' && (
+                <span className="ds-nav__n" title={countSeries(t, count)}>
+                  {count}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </motion.nav>
+      <AnimatePresence>
+        {isPhone && view === 'add' && (
+          <motion.div
+            key="actions"
+            initial={{ opacity: 0, y: reducedMotion ? 0 : 12 }}
+            animate={{ opacity: 1, y: 0, transition: { duration: DUR.scene, ease: EASE.page } }}
+            exit={{ opacity: 0, transition: { duration: DUR.fast } }}
+            className="ds-navact backdrop-blur-md"
+          >
+            <button type="button" onClick={onCancelAdd} aria-label={t('cancel')} className="ui-hover">
+              <Icon name="close" />
+            </button>
+            <button type="submit" form={addFormId} aria-label={t('save')} className="is-main">
+              <Icon name="check" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
-};
+}

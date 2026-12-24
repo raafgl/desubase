@@ -1,879 +1,399 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import Lenis from 'lenis';
-import { Manga, MangaFilter, ViewMode, MainView, ToastMessage, UiStylePreset, FontPreset, GridColumns } from './types';
-import { fetchAllMangas, saveManga, deleteManga, deleteAllMangas, forceSaveNow } from './services/api';
-
+import { AnimatePresence } from 'motion/react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Background } from './components/Background';
 import { FloatingNav } from './components/FloatingNav';
-import { LeftRailControls } from './components/LeftRailControls';
-import { RightRailControls } from './components/RightRailControls';
-import { MangaGrid } from './components/MangaGrid';
-import { MangaList } from './components/MangaList';
-import { AddView } from './components/AddView';
-import { SearchView } from './components/SearchView';
-import { AddEditModal } from './components/AddEditModal';
-import { StyleModal } from './components/StyleModal';
-import { ExportModal } from './components/ExportModal';
-import { ImportModal } from './components/ImportModal';
-import { BackupModal } from './components/BackupModal';
-import { MaintenanceModal } from './components/MaintenanceModal';
-import { StatsModal } from './components/StatsModal';
-import { DeleteAllModal } from './components/DeleteAllModal';
-import { MangaDetailModal } from './components/MangaDetailModal';
-import { Toast } from './components/Toast';
-import { ConfirmModal } from './components/ConfirmModal';
-import { MeshBackground } from './components/MeshBackground';
-import { Segment } from './components/QuickNavSidebar';
-import { parseAuthorsString } from './components/AuthorsInput';
-import { useTranslation } from './context/LanguageContext';
-import { SlidersHorizontal, LayoutGrid, LayoutList, Menu } from 'lucide-react';
+import { Header } from './components/Header';
+import { LeftRail } from './components/rails/LeftRail';
+import { RightRail } from './components/rails/RightRail';
+import { EmptyState } from './components/ui/EmptyState';
+import { NoticeBar } from './components/ui/NoticeBar';
+import { ADD_FORM_ID, AddView } from './components/views/AddView';
+import { DatabaseView } from './components/views/DatabaseView';
+import { type SearchMemory, SearchView } from './components/views/SearchView';
+import { useBoot } from './data/boot';
+import { deleteEverything, deleteManga, type MangaInput, revOf, saveManga, useCollection } from './data/collection';
+import { useSyncState } from './data/sync';
+import { usePersistentState } from './hooks/usePersistentState';
+import { useSection } from './hooks/useSection';
+import { useSmoothScroll } from './hooks/useSmoothScroll';
+import { useTranslation } from './i18n';
+import { useAnyLayerOpen } from './lib/layers';
+import { notify } from './lib/notices';
+import { buildSegments, DEFAULT_FILTER, pageCount, queryMangas } from './lib/query';
+import { plain, uniqueSorted } from './lib/text';
+import { useMode } from './lib/theme';
+import { ViewContext } from './lib/view';
+import type { GridColumns, ItemsPerPage, MainView, Manga, MangaFilter, MenuModal, Segment, ViewMode } from './types';
 
-// Pre-instantiated collator for high-performance sorting without GC churn
-const stringCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+const modals = {
+  detail: () => import('./components/modals/DetailModal'),
+  edit: () => import('./components/modals/EditModal'),
+  delete: () => import('./components/modals/DeleteModals'),
+  export: () => import('./components/modals/ExportModal'),
+  import: () => import('./components/modals/ImportModal'),
+  backups: () => import('./components/modals/BackupsModal'),
+  maintenance: () => import('./components/modals/MaintenanceModal'),
+  statistics: () => import('./components/modals/StatisticsModal'),
+  sync: () => import('./components/modals/SyncModal'),
+};
+const DetailModal = lazy(() => modals.detail().then((m) => ({ default: m.DetailModal })));
+const EditModal = lazy(() => modals.edit().then((m) => ({ default: m.EditModal })));
+const DeleteModal = lazy(() => modals.delete().then((m) => ({ default: m.DeleteModal })));
+const DeleteAllModal = lazy(() => modals.delete().then((m) => ({ default: m.DeleteAllModal })));
+const ExportModal = lazy(() => modals.export().then((m) => ({ default: m.ExportModal })));
+const ImportModal = lazy(() => modals.import().then((m) => ({ default: m.ImportModal })));
+const BackupsModal = lazy(() => modals.backups().then((m) => ({ default: m.BackupsModal })));
+const MaintenanceModal = lazy(() => modals.maintenance().then((m) => ({ default: m.MaintenanceModal })));
+const StatisticsModal = lazy(() => modals.statistics().then((m) => ({ default: m.StatisticsModal })));
+const SyncModal = lazy(() => modals.sync().then((m) => ({ default: m.SyncModal })));
 
-export default function App() {
+/** The modal on screen. `list` has the ids that "previous" and "next" go through. */
+type ModalState =
+  { name: 'detail' | 'edit' | 'delete'; id: string; list: string[]; fromDetail: boolean } | { name: MenuModal };
+
+/** Colour of the browser's own bars, taken from the side lanes. */
+const BROWSER_COLORS = {
+  light: { add: '#f2b197', database: '#c9bad9', search: '#6aa4a6' },
+  dark: { add: '#5a1d16', database: '#3e3580', search: '#11434b' },
+};
+
+const parseViewMode = (saved: string | null): ViewMode => (saved === 'list' ? 'list' : 'grid');
+const parseColumns = (saved: string | null) => {
+  const n = Number(saved);
+  return (n >= 5 && n <= 8 ? n : 5) as GridColumns;
+};
+const parsePerPage = (saved: string | null): ItemsPerPage => (saved === 'all' ? 'all' : Number(saved) || 48);
+
+export function App() {
   const { t } = useTranslation();
-  const [mangas, setMangas] = useState<Manga[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const { status, mangas, retry } = useCollection();
+  const boot = useBoot();
+  const sync = useSyncState();
+  const mode = useMode();
 
-  // Main 3-Item Navigation: 'add' | 'database' | 'search' (Defaulting to 'add' to showcase the new orange mesh)
-  const [mainView, setMainView] = useState<MainView>('add');
+  const [viewMode, setViewMode] = usePersistentState('manga_db_view_mode', parseViewMode);
+  const [columns, setColumns] = usePersistentState('manga_db_grid_columns', parseColumns);
+  const [perPage, savePerPage] = usePersistentState('manga_db_items_per_page', parsePerPage);
+  const [filter, setFilter] = useState<MangaFilter>(DEFAULT_FILTER);
+  const [wantedPage, setPage] = useState(1);
+  const [wantedGroup, setWantedGroup] = useState<string | null>(null);
+  const [openRail, setOpenRail] = useState<'left' | 'right' | null>(null);
+  const [modal, setModal] = useState<ModalState | null>(null);
+  const [searchMemory, setSearchMemory] = useState<SearchMemory>({ query: '', shown: 36 });
+  const [searchCount, setSearchCount] = useState(0);
+  const cancelAdd = useRef(() => {});
 
-  // Database View Mode: 'grid' | 'list'
-  const [viewMode, setViewMode] = useState<ViewMode>(() => {
-    return (localStorage.getItem('manga_db_view_mode') as ViewMode) || 'grid';
-  });
-
-  // Visual UI Style & Font Preset System
-  const [uiStyle, setUiStyle] = useState<UiStylePreset>(() => {
-    return (localStorage.getItem('manga_db_ui_style') as UiStylePreset) || 'modular';
-  });
-
-  const [fontPreset, setFontPreset] = useState<FontPreset>(() => {
-    return (localStorage.getItem('manga_db_font_preset') as FontPreset) || 'plus-jakarta';
-  });
-
-  // Filter & Sorting state
-  const [filter, setFilter] = useState<MangaFilter>({
-    searchQuery: '',
-    sortField: 'score',
-    sortOrder: 'desc'
-  });
-
-  const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState<number | 'all'>(() => {
-    const saved = localStorage.getItem('manga_db_items_per_page');
-    if (saved === 'all') return 'all';
-    return saved ? parseInt(saved, 10) : 48; // default to 48
-  });
-
-  // Grid columns per row (5 to 8)
-  const [gridColumns, setGridColumns] = useState<GridColumns>(() => {
-    const saved = localStorage.getItem('manga_db_grid_columns');
-    const num = saved ? parseInt(saved, 10) : 5;
-    return (num >= 5 && num <= 8 ? num : 5) as GridColumns;
-  });
-
-  const handleGridColumnsChange = (cols: GridColumns) => {
-    setGridColumns(cols);
-    localStorage.setItem('manga_db_grid_columns', cols.toString());
-  };
-
-  const [pendingScrollKey, setPendingScrollKey] = useState<string | null>(null);
-
-  // Transition Lock (Prevents clicks and hovers during view transitions)
-  const [isTransitioning, setIsTransitioning] = useState(false);
+  const layerOpen = useAnyLayerOpen();
+  const scroll = useSmoothScroll(layerOpen);
+  const scroller = useRef(scroll);
+  const { view, go, settle } = useSection(scroller);
 
   useEffect(() => {
-    setIsTransitioning(true);
-    const timer = setTimeout(() => {
-      setIsTransitioning(false);
-    }, 500);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', BROWSER_COLORS[mode][view]);
+  }, [mode, view]);
+  useEffect(() => {
+    document.documentElement.classList.toggle('modal-open', modal !== null);
+  }, [modal]);
+  useEffect(() => {
+    if (boot.failed) notify(t('libraryFailed'), 'error');
+  }, [boot.failed]);
+  useEffect(() => {
+    // Fetches the modals in advance, so that opening one never waits for its code.
+    const timer = setTimeout(() => Object.values(modals).forEach((load) => void load()), 2500);
     return () => clearTimeout(timer);
-  }, [viewMode, mainView, currentPage, filter.sortField, filter.sortOrder]);
-
-  // Drawers and Modals visibility
-  const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false);
-  const [isMenuDrawerOpen, setIsMenuDrawerOpen] = useState(false);
-
-  useEffect(() => {
-    if (mainView !== 'database') {
-      setIsFilterDrawerOpen(false);
-    }
-  }, [mainView]);
-
-  const [isStyleModalOpen, setIsStyleModalOpen] = useState(false);
-  const [isAddEditOpen, setIsAddEditOpen] = useState(false);
-  const [editingManga, setEditingManga] = useState<Manga | null>(null);
-  const [selectedManga, setSelectedManga] = useState<Manga | null>(null);
-  const [deletingManga, setDeletingManga] = useState<Manga | null>(null);
-  const [isDeleteAllOpen, setIsDeleteAllOpen] = useState(false);
-  const [isExportOpen, setIsExportOpen] = useState(false);
-  const [isImportOpen, setIsImportOpen] = useState(false);
-  const [isBackupOpen, setIsBackupOpen] = useState(false);
-  const [isMaintenanceOpen, setIsMaintenanceOpen] = useState(false);
-  const [isStatsOpen, setIsStatsOpen] = useState(false);
-
-  // Toast System
-  const [toast, setToast] = useState<ToastMessage | null>(null);
-  const showToast = (message: string, type: 'success' | 'error' | 'info' = 'success') => {
-    setToast({
-      id: Date.now().toString(),
-      message,
-      type,
-      timestamp: new Date().toLocaleTimeString()
-    });
-  };
-
-
-
-  // Sync UI style & font attributes to HTML root
-  useEffect(() => {
-    document.documentElement.setAttribute('data-ui-style', uiStyle);
-    localStorage.setItem('manga_db_ui_style', uiStyle);
-  }, [uiStyle]);
-
-  useEffect(() => {
-    document.documentElement.setAttribute('data-font', fontPreset);
-    localStorage.setItem('manga_db_font_preset', fontPreset);
-  }, [fontPreset]);
-
-  // Load Data
-  const loadData = async () => {
-    setIsLoading(true);
-    try {
-      const data = await fetchAllMangas();
-      setMangas(data);
-    } catch (e) {
-      showToast(t('errorLoadingCollection'), 'error');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadData();
-    document.documentElement.classList.remove('dark');
   }, []);
 
-  const lenisRef = useRef<Lenis | null>(null);
-  const isInitialMount = useRef(true);
-  const prevPageRef = useRef(currentPage);
+  /* ---- Database ---- */
 
-  // Lenis smooth scrolling
-  useEffect(() => {
-    const lenis = new Lenis({
-      duration: 1.2,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      orientation: 'vertical',
-      gestureOrientation: 'vertical',
-      smoothWheel: true,
-      wheelMultiplier: 1,
-      touchMultiplier: 2,
-      prevent: (node) => {
-        if (!node) return false;
-        const el = node as HTMLElement;
-        return Boolean(
-          el.hasAttribute?.('data-lenis-prevent') ||
-          el.closest?.('[data-lenis-prevent]') ||
-          el.closest?.('.overflow-y-auto') ||
-          el.closest?.('.fixed') ||
-          document.body.style.overflow === 'hidden'
-        );
-      }
-    });
+  const visible = useMemo(() => queryMangas(mangas, filter), [mangas, filter]);
+  const segments = useMemo(() => buildSegments(visible, filter.sortField, perPage, t), [visible, filter, perPage, t]);
+  const pages = pageCount(visible.length, perPage);
+  const page = Math.min(wantedPage, pages);
 
-    lenisRef.current = lenis;
-
-    function raf(time: number) {
-      lenis.raf(time);
-      requestAnimationFrame(raf);
-    }
-
-    requestAnimationFrame(raf);
-
-    return () => {
-      lenis.destroy();
-      lenisRef.current = null;
-    };
+  const changeFilter = useCallback((next: MangaFilter) => {
+    setFilter(next);
+    setPage(1);
   }, []);
+  const changePerPage = (n: ItemsPerPage) => {
+    savePerPage(n);
+    setPage(1);
+  };
+  const changePage = (n: number) => {
+    setPage(n);
+    scroll.to(0);
+  };
+  const goToSegment = (segment: Segment) => {
+    setPage(segment.page);
+    setWantedGroup(segment.key);
+  };
+  useEffect(() => {
+    if (!wantedGroup) return;
+    const group = document.getElementById(wantedGroup);
+    if (group) scroll.to(group);
+    // The mark in the index lasts for as long as the trip.
+    const timer = setTimeout(() => setWantedGroup(null), 1200);
+    return () => clearTimeout(timer);
+  }, [wantedGroup, scroll]);
 
-  // Lock body scroll and stop Lenis when drawers or modals are open
-  const isAnyDrawerOrModalOpen = Boolean(
-    isFilterDrawerOpen ||
-    isMenuDrawerOpen ||
-    isAddEditOpen ||
-    isStyleModalOpen ||
-    isBackupOpen ||
-    isMaintenanceOpen ||
-    isImportOpen ||
-    isExportOpen ||
-    isDeleteAllOpen ||
-    isStatsOpen ||
-    selectedManga ||
-    deletingManga
+  /* ---- Series ---- */
+
+  const visibleIds = useRef<string[]>([]);
+  visibleIds.current = useMemo(() => visible.map((manga) => manga.id), [visible]);
+  const openFromDatabase = useCallback(
+    (manga: Manga) => setModal({ name: 'detail', id: manga.id, list: visibleIds.current, fromDetail: false }),
+    []
+  );
+  const openFromSearch = useCallback(
+    (manga: Manga, results: Manga[]) =>
+      setModal({ name: 'detail', id: manga.id, list: results.map(({ id }) => id), fromDetail: false }),
+    []
   );
 
+  const series = modal && 'id' in modal ? modal : null;
+  const byId = useMemo(() => new Map(mangas.map((manga) => [manga.id, manga])), [mangas]);
+  const manga = series && byId.get(series.id);
+  const siblings = useMemo(() => series?.list.filter((id) => byId.has(id)) ?? [], [series?.list, byId]);
+  const position = series ? siblings.indexOf(series.id) : -1;
   useEffect(() => {
-    if (isAnyDrawerOrModalOpen) {
-      document.body.style.overflow = 'hidden';
-      lenisRef.current?.stop();
-    } else {
-      document.body.style.overflow = '';
-      lenisRef.current?.start();
+    // It was deleted from another tab or device while it was open.
+    if (series && !manga) setModal(null);
+  }, [series, manga]);
+
+  const closeModal = useCallback(() => setModal(null), []);
+  /** Cancelling an edit or a deletion goes back to the series it started from. */
+  const backToDetail = () => setModal(series?.fromDetail ? { ...series, name: 'detail' } : null);
+  const stepDetail = useCallback(
+    (step: 1 | -1) => series && setModal({ ...series, id: siblings[position + step] ?? series.id }),
+    [series, siblings, position]
+  );
+
+  const save = async (input: MangaInput) => {
+    try {
+      await saveManga(input);
+      notify(t('noticeSaved', { name: input.title }));
+      return true;
+    } catch (error) {
+      console.error('[desubase] Saving failed', error);
+      notify(t('noticeSaveError'), 'error');
+      return false;
     }
-    return () => {
-      document.body.style.overflow = '';
-      lenisRef.current?.start();
-    };
-  }, [isAnyDrawerOrModalOpen]);
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [filter]);
-
-  // Smooth scroll to top when changing pages
-  useEffect(() => {
-    if (isInitialMount.current) {
-      isInitialMount.current = false;
-      prevPageRef.current = currentPage;
-      return;
+  };
+  const remove = async (target: Manga) => {
+    try {
+      await deleteManga(target.id);
+      notify(t('noticeDeleted', { name: target.title }), 'info');
+      setModal(null);
+    } catch (error) {
+      console.error('[desubase] Deleting failed', error);
+      notify(t('noticeDeleteError'), 'error');
     }
-
-    if (prevPageRef.current !== currentPage) {
-      prevPageRef.current = currentPage;
-
-      // If pendingScrollKey exists from quick nav segment clicking, that takes precedence
-      if (pendingScrollKey) return;
-
-      // Smooth eased scroll to top
-      if (lenisRef.current) {
-        lenisRef.current.scrollTo(0, {
-          duration: 1.2,
-          easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-          immediate: false
-        });
-      } else {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
+  };
+  const removeAll = async () => {
+    try {
+      await deleteEverything();
+      notify(t('noticeAllDeleted'), 'info');
+      setModal(null);
+    } catch (error) {
+      console.error('[desubase] Deleting everything failed', error);
+      notify(t('noticeDeleteError'), 'error');
     }
-  }, [currentPage, pendingScrollKey]);
-
-  useEffect(() => {
-    if (!pendingScrollKey) return;
-    let attempts = 0;
-    const interval = setInterval(() => {
-      attempts++;
-      const el = document.getElementById(pendingScrollKey);
-      if (el) {
-        if (lenisRef.current) {
-          lenisRef.current.scrollTo(el, {
-            offset: -110,
-            duration: 1.2,
-            easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-            immediate: false
-          });
-        } else {
-          const yOffset = -110;
-          const y = el.getBoundingClientRect().top + window.pageYOffset + yOffset;
-          window.scrollTo({ top: y, behavior: 'smooth' });
-        }
-        setPendingScrollKey(null);
-        clearInterval(interval);
-      } else if (attempts > 12) {
-        setPendingScrollKey(null);
-        clearInterval(interval);
-      }
-    }, 50);
-
-    return () => clearInterval(interval);
-  }, [currentPage, pendingScrollKey]);
-
-  const handleSegmentClick = (segment: Segment) => {
-    if (segment.page && segment.page !== currentPage) {
-      setCurrentPage(segment.page);
-    }
-    setPendingScrollKey(segment.key);
   };
 
-  const handleViewModeChange = (mode: ViewMode) => {
-    setViewMode(mode);
-    localStorage.setItem('manga_db_view_mode', mode);
+  /* ---- Moving around ---- */
+
+  const changeView = (next: MainView) => {
+    setOpenRail(null);
+    go(next);
+  };
+  const showAuthor = (author: string) => {
+    setModal(null);
+    setSearchMemory({ query: author, shown: 36 });
+    setSearchCount((n) => n + 1);
+    go('search', { fromTop: true });
+  };
+  const showFiltered = (limits: Partial<MangaFilter>) => {
+    setModal(null);
+    changeFilter({ ...DEFAULT_FILTER, ...limits });
+    go('database', { fromTop: true });
+  };
+  const showPublisher = (name: string) => {
+    const names = uniqueSorted(mangas.map(({ publisher }) => publisher));
+    showFiltered({ publishers: [names.find((other) => plain(other) === plain(name)) ?? name] });
   };
 
-  const handleResetFilter = useCallback(() => {
-    setFilter({
-      searchQuery: '',
-      sortField: 'score',
-      sortOrder: 'desc'
-    });
-  }, []);
+  const lastChange = useMemo(() => mangas.reduce((latest, item) => Math.max(latest, revOf(item)), 0), [mangas]);
+  const isWaiting = !mangas.length && (status === 'loading' || !boot.done);
 
-  // Unique publishers from collection for autocompletion
-  const availablePublishers = useMemo(() => {
-    const set = new Set<string>();
-    mangas.forEach((m) => {
-      if (m.publisher && m.publisher.trim()) {
-        set.add(m.publisher.trim());
-      }
-    });
-    return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [mangas]);
-
-  // Unique individual authors from collection for autocompletion
-  const availableAuthors = useMemo(() => {
-    const set = new Set<string>();
-    mangas.forEach((m) => {
-      if (m.authors && m.authors.trim()) {
-        const parts = parseAuthorsString(m.authors);
-        parts.forEach((p) => {
-          const trimmed = p.trim();
-          if (trimmed) set.add(trimmed);
-        });
-      }
-    });
-    return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [mangas]);
-
-  // Filtered and Sorted Mangas for Database View
-  const filteredAndSortedMangas = useMemo(() => {
-    let result = [...mangas];
-
-    // 1. Text Search (if set in filter)
-    if (filter.searchQuery.trim()) {
-      const q = filter.searchQuery.toLowerCase().trim();
-      result = result.filter(
-        (m) =>
-          (m.title && m.title.toLowerCase().includes(q)) ||
-          (m.authors && m.authors.toLowerCase().includes(q)) ||
-          (m.originalTitle && m.originalTitle.toLowerCase().includes(q)) ||
-          (m.publisher && m.publisher.toLowerCase().includes(q)) ||
-          (m.notes && m.notes.toLowerCase().includes(q))
+  const renderSection = () => {
+    if (status === 'error') {
+      return (
+        <EmptyState key="error" symbol="database" title={t('loadErrorTitle')} text={t('loadErrorText')}>
+          <button type="button" onClick={retry} className="ds-main ui-hover">
+            {t('retry')}
+          </button>
+        </EmptyState>
       );
     }
-
-    // 2. Demography Filter
-    if (filter.selectedDemography) {
-      result = result.filter(
-        (m) => m.demography?.toLowerCase() === filter.selectedDemography?.toLowerCase()
+    if (view === 'add') {
+      return <AddView key="add" mangas={mangas} onSave={save} onLeave={() => go('database')} cancelRef={cancelAdd} />;
+    }
+    if (isWaiting) {
+      return (
+        <EmptyState
+          key="waiting"
+          busy
+          symbol={view}
+          title={boot.progress ? t('loadingLibrary', boot.progress) : t('loadingCollection')}
+        />
       );
     }
-
-    // 3. Publisher Filter
-    if (filter.selectedPublisher) {
-      result = result.filter(
-        (m) => m.publisher?.toLowerCase() === filter.selectedPublisher?.toLowerCase()
+    if (view === 'search') {
+      return (
+        <SearchView
+          // A search asked from a series starts afresh.
+          key={`search-${searchCount}`}
+          mangas={mangas}
+          viewMode={viewMode}
+          columns={columns}
+          memory={searchMemory}
+          onOpen={openFromSearch}
+          onAdd={() => go('add')}
+        />
       );
     }
+    return (
+      <DatabaseView
+        key="database"
+        mangas={visible}
+        filter={filter}
+        segments={segments}
+        page={page}
+        pages={pages}
+        itemsPerPage={perPage}
+        viewMode={viewMode}
+        columns={columns}
+        onPage={changePage}
+        onOpen={openFromDatabase}
+        onAdd={() => go('add')}
+        onImport={() => setModal({ name: 'import' })}
+        onResetFilter={() => changeFilter(DEFAULT_FILTER)}
+      />
+    );
+  };
 
-    // 4. Minimum Score Filter
-    if (filter.minScore !== undefined) {
-      result = result.filter((m) => Math.round(m.score || 0) >= (filter.minScore || 0));
+  const renderModal = () => {
+    if (!modal) return null;
+    if ('id' in modal) {
+      if (!manga) return null;
+      switch (modal.name) {
+        case 'detail':
+          return (
+            <DetailModal
+              manga={manga}
+              position={position}
+              total={siblings.length}
+              onStep={stepDetail}
+              onEdit={() => setModal({ ...modal, name: 'edit', fromDetail: true })}
+              onDelete={() => setModal({ ...modal, name: 'delete', fromDetail: true })}
+              onAuthor={showAuthor}
+              onPublisher={showPublisher}
+              onYear={(year) => showFiltered({ minYear: year, maxYear: year })}
+              onClose={closeModal}
+            />
+          );
+        case 'edit':
+          return <EditModal manga={manga} mangas={mangas} onSave={save} onClose={backToDetail} />;
+        case 'delete':
+          return <DeleteModal manga={manga} onConfirm={() => remove(manga)} onCancel={backToDetail} />;
+      }
     }
-
-    // 5. Sorting
-    result.sort((a, b) => {
-      let primary = 0;
-      switch (filter.sortField) {
-        case 'readingYear':
-          primary = (a.readingYear || 0) - (b.readingYear || 0);
-          break;
-        case 'volumes':
-          primary = (a.volumes || 0) - (b.volumes || 0);
-          break;
-        case 'title':
-          primary = stringCollator.compare(a.title || '', b.title || '');
-          break;
-        case 'score':
-          primary = (a.score || 0) - (b.score || 0);
-          break;
-        case 'demography':
-          primary = stringCollator.compare(a.demography || '', b.demography || '');
-          break;
-        case 'publisher':
-          primary = stringCollator.compare(a.publisher || '', b.publisher || '');
-          break;
-        default:
-          primary = (a.score || 0) - (b.score || 0);
-      }
-
-      if (filter.sortOrder === 'desc') {
-        primary = -primary;
-      }
-
-      if (primary !== 0) return primary;
-
-      if (filter.sortField === 'title') {
-        return 0;
-      }
-
-      if (filter.sortField === 'score') {
-        return stringCollator.compare(a.title || '', b.title || '');
-      }
-
-      const secondary = (b.score || 0) - (a.score || 0);
-      if (secondary !== 0) return secondary;
-
-      return stringCollator.compare(a.title || '', b.title || '');
-    });
-
-    return result;
-  }, [mangas, filter]);
-
-  // Total pages
-  const totalPages = itemsPerPage === 'all' ? 1 : (Math.ceil(filteredAndSortedMangas.length / itemsPerPage) || 1);
-
-  // Sidebar Segments for Database View
-  const segments: Segment[] = useMemo(() => {
-    const groupsMap = new Map<string, { label: string; count: number; firstIndex: number }>();
-
-    let index = 0;
-    filteredAndSortedMangas.forEach((manga) => {
-      let key = '';
-      let label = '';
-
-      if (filter.sortField === 'readingYear') {
-        const year = manga.readingYear || 'Unknown';
-        key = `section-year-${year}`;
-        label = `${year}`;
-      } else if (filter.sortField === 'score') {
-        const scoreInt = Math.round(manga.score || 0);
-        key = `section-score-${scoreInt}`;
-        label = `${scoreInt}`;
-      } else if (filter.sortField === 'volumes') {
-        const vols = manga.volumes || 1;
-        if (vols <= 5) {
-          key = 'section-vols-1-5';
-          label = '1-5';
-        } else if (vols <= 10) {
-          key = 'section-vols-6-10';
-          label = '6-10';
-        } else if (vols <= 20) {
-          key = 'section-vols-11-20';
-          label = '11-20';
-        } else if (vols <= 30) {
-          key = 'section-vols-21-30';
-          label = '21-30';
-        } else if (vols <= 40) {
-          key = 'section-vols-31-40';
-          label = '31-40';
-        } else if (vols <= 50) {
-          key = 'section-vols-41-50';
-          label = '41-50';
-        } else {
-          key = 'section-vols-50plus';
-          label = '+50';
-        }
-      } else if (filter.sortField === 'title') {
-        const firstLetter = (manga.title || '').trim().charAt(0).toUpperCase();
-        const isAlpha = /[A-Z]/.test(firstLetter);
-        const letter = isAlpha ? firstLetter : '#';
-        key = `section-letter-${letter}`;
-        label = letter;
-      } else if (filter.sortField === 'demography') {
-        const demo = (manga.demography || 'Unknown').trim();
-        key = `section-demo-${demo.toLowerCase()}`;
-        label = demo.length <= 4 ? demo.toUpperCase() : demo.slice(0, 4).toUpperCase();
-      } else if (filter.sortField === 'publisher') {
-        const rawPub = (manga.publisher || 'Unknown').trim();
-        const pubAbbr = rawPub ? (rawPub.length <= 4 ? rawPub.toUpperCase() : rawPub.slice(0, 4).toUpperCase()) : 'UNKN';
-        key = `section-pub-${rawPub.toLowerCase().replace(/[^a-z0-9]/g, '-')}`;
-        label = pubAbbr;
-      } else {
-        key = 'section-all';
-        label = t('archive');
-      }
-
-      if (!groupsMap.has(key)) {
-        groupsMap.set(key, { label, count: 0, firstIndex: index });
-      }
-      groupsMap.get(key)!.count += 1;
-      index++;
-    });
-
-    return Array.from(groupsMap.entries()).map(([key, val]) => ({
-      key,
-      label: val.label,
-      count: val.count,
-      page: itemsPerPage === 'all' ? 1 : (Math.floor(val.firstIndex / itemsPerPage) + 1)
-    }));
-  }, [filteredAndSortedMangas, filter.sortField, t, itemsPerPage]);
-
-  // CRUD Actions
-  const handleOpenEdit = useCallback((manga: Manga) => {
-    setEditingManga(manga);
-    setIsAddEditOpen(true);
-  }, []);
-
-  const handleOpenAddModal = useCallback(() => {
-    setMainView('add');
-  }, []);
-
-  const handleSaveManga = async (mangaData: Partial<Manga>) => {
-    try {
-      await saveManga(mangaData);
-      showToast(t('entrySavedSuccess'), 'success');
-      await loadData();
-      // Brief delay to allow the user to see the success state before closing the modal
-      setTimeout(() => {
-        setIsAddEditOpen(false);
-        setEditingManga(null);
-      }, 300);
-    } catch (e) {
-      showToast(t('errorSavingEntry'), 'error');
+    switch (modal.name) {
+      case 'sync':
+        return <SyncModal sync={sync} onClose={closeModal} />;
+      case 'export':
+        return <ExportModal all={mangas} visible={visible} onClose={closeModal} />;
+      case 'import':
+        return <ImportModal onClose={closeModal} />;
+      case 'backups':
+        return <BackupsModal onClose={closeModal} />;
+      case 'maintenance':
+        return <MaintenanceModal mangas={mangas} onClose={closeModal} />;
+      case 'statistics':
+        return <StatisticsModal mangas={mangas} onClose={closeModal} />;
+      case 'deleteAll':
+        return (
+          <DeleteAllModal count={mangas.length} synced={!!sync.place} onConfirm={removeAll} onCancel={closeModal} />
+        );
     }
   };
 
-  const handleSaveFromAddView = async (mangaData: Partial<Manga>) => {
-    try {
-      await saveManga(mangaData);
-      showToast(t('entrySavedSuccess'), 'success');
-      await loadData();
-      // Brief delay to allow the user to see the success state before closing the view
-      setTimeout(() => {
-        setMainView('database');
-      }, 300);
-    } catch (e) {
-      showToast(t('errorSavingEntry'), 'error');
-      throw e;
-    }
-  };
-
-  const handleDeleteManga = useCallback((manga: Manga) => setDeletingManga(manga), []);
-
-  const handleConfirmDelete = async () => {
-    if (!deletingManga) return;
-    try {
-      await deleteManga(deletingManga.id);
-      showToast(t('entryDeletedSuccess'), 'info');
-      setDeletingManga(null);
-      if (selectedManga?.id === deletingManga.id) {
-        setSelectedManga(null);
-      }
-      await loadData();
-    } catch (e) {
-      showToast(t('errorDeletingEntry'), 'error');
-    }
-  };
-
-  const handleConfirmDeleteAll = async () => {
-    try {
-      await deleteAllMangas();
-      showToast(t('deleteAllSuccess'), 'info');
-      setIsDeleteAllOpen(false);
-      setSelectedManga(null);
-      await loadData();
-    } catch (e) {
-      showToast(t('errorDeletingAllEntries'), 'error');
-    }
-  };
-
-  const handleForceSave = async () => {
-    try {
-      await forceSaveNow();
-      showToast(t('archiveSynchronized'), 'success');
-    } catch (e) {
-      showToast(t('archiveSynchronized'), 'success');
-    }
-  };
+  const modalContent = renderModal();
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      className="min-h-screen text-[#fffcef] selection:bg-[#fffcef]/20 flex flex-col relative"
-    >
-      {/* Dynamic Animated Gradient Mesh Background with 4 moving tones & fine grain overlay */}
-      <MeshBackground view={mainView} />
-
-      <LeftRailControls
-        isExpanded={isFilterDrawerOpen}
-        onToggleExpand={() => setIsFilterDrawerOpen(!isFilterDrawerOpen)}
-        mainView={mainView}
-        isFilterDisabled={mainView !== 'database'}
-        isViewModeDisabled={mainView === 'add'}
-        viewMode={viewMode}
-        onViewModeChange={handleViewModeChange}
-        filter={filter}
-        onFilterChange={setFilter}
-        onResetFilter={handleResetFilter}
-        segments={segments}
-        sortField={filter.sortField}
-        onSegmentClick={handleSegmentClick}
-        activeSegmentKey={pendingScrollKey}
-        mangas={mangas}
-        filteredCount={filteredAndSortedMangas.length}
-        gridColumns={gridColumns}
-        onGridColumnsChange={handleGridColumnsChange}
-      />
-      
-      <RightRailControls
-        isExpanded={isMenuDrawerOpen}
-        onToggleExpand={() => setIsMenuDrawerOpen(!isMenuDrawerOpen)}
-        mainView={mainView}
-        onForceSave={handleForceSave}
-        currentPage={currentPage}
-        totalPages={totalPages}
-        onPageChange={setCurrentPage}
-        isDisabled={mainView !== 'database'}
-        onOpenExport={() => setIsExportOpen(true)}
-        onOpenImport={() => setIsImportOpen(true)}
-        onOpenBackup={() => setIsBackupOpen(true)}
-        onOpenMaintenance={() => setIsMaintenanceOpen(true)}
-        onOpenStats={() => setIsStatsOpen(true)}
-        onOpenStyle={() => setIsStyleModalOpen(true)}
-        onOpenDeleteAll={() => setIsDeleteAllOpen(true)}
-      />
-
-      <div className="flex-1 flex flex-col min-h-screen lg:pl-[72px] lg:pr-[72px]">
-        {/* Upper Center Header at 72px with transparent background and #fffcef line */}
-        <header className="h-[72px] w-full border-b border-[#fffcef] flex items-center justify-between lg:justify-center px-4 sm:px-6 md:px-8 lg:px-12 bg-transparent shrink-0">
-          {/* Left Drawer Mobile/Tablet Quick Button */}
-          <div className="flex items-center gap-2 lg:hidden">
-            <button
-              type="button"
-              onClick={() => setIsFilterDrawerOpen(true)}
-              className={`p-2.5 border border-[#fffcef] transition-colors flex items-center gap-2 ${
-                Boolean(filter.searchQuery || filter.selectedDemography || filter.selectedPublisher || filter.sortField !== 'score' || filter.sortOrder !== 'desc')
-                  ? (mainView === 'database' ? 'bg-[#fffcef] text-[#7b75b4]' : mainView === 'search' ? 'bg-[#fffcef] text-[#207686]' : 'bg-[#fffcef] text-[#f0867b]')
-                  : 'bg-transparent text-[#fffcef] hover:bg-[#fffcef]/15'
-              }`}
-              title={t('filter')}
-              aria-label={t('filter')}
-            >
-              <SlidersHorizontal size={16} strokeWidth={2} />
-              <span className="text-[10px] font-bold uppercase tracking-wider hidden xs:inline">{t('filter')}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleViewModeChange(viewMode === 'grid' ? 'list' : 'grid')}
-              className="p-2.5 border border-[#fffcef] bg-transparent text-[#fffcef] hover:bg-[#fffcef]/15 transition-colors"
-              title={`${t('view')}: ${viewMode === 'grid' ? t('list') : t('grid')}`}
-              aria-label={t('view')}
-            >
-              {viewMode === 'grid' ? <LayoutList size={16} strokeWidth={2} /> : <LayoutGrid size={16} strokeWidth={2} />}
-            </button>
-          </div>
-
-          <h1 className="text-xs sm:text-sm font-bold uppercase tracking-[0.25em] text-[#fffcef] text-center truncate px-2">
-            {mainView === 'add'
-              ? (t('addEntry') || 'Add Entry')
-              : mainView === 'search'
-              ? (t('searchArchive') || 'Search Archive')
-              : 'Manga Database'}
-          </h1>
-
-          {/* Right Drawer Mobile/Tablet Quick Button */}
-          <div className="flex items-center gap-2 lg:hidden">
-            <button
-              type="button"
-              onClick={() => setIsMenuDrawerOpen(true)}
-              className="p-2.5 border border-[#fffcef] bg-transparent text-[#fffcef] hover:bg-[#fffcef]/15 transition-colors flex items-center gap-2"
-              title={t('menu')}
-              aria-label={t('menu')}
-            >
-              <span className="text-[10px] font-bold uppercase tracking-wider hidden xs:inline">{t('menu')}</span>
-              <Menu size={16} strokeWidth={2} />
-            </button>
-          </div>
-        </header>
-
-        {/* Main Workspace - Sandwiched between the two rails */}
-        <div className="w-full max-w-[2000px] mx-auto px-3 sm:px-5 md:px-7 lg:px-8 pt-6 sm:pt-8 pb-36 sm:pb-40 md:pb-44 flex flex-col flex-1">
-          {/* ========================================================
-              Central Main View Content
-              ======================================================== */}
-          <main className={`min-w-0 flex flex-col flex-1 ${isTransitioning ? 'pointer-events-none select-none' : ''}`}>
-            {/* Main Content / Grid Area */}
-            <AnimatePresence mode="wait">
-              {isLoading ? (
-                <motion.div 
-                  key="loading"
-                  exit={{ opacity: 0, transition: { duration: 0.5, ease: [0.5, 0, 0.25, 1] } }}
-                  className="flex flex-col items-center justify-center py-32 space-y-4"
-                >
-                  <div className="w-10 h-10 border-2 border-[#fffcef] border-t-transparent rounded-full animate-spin" />
-                  <span className="text-xs uppercase tracking-[0.2em] font-semibold opacity-75 text-[#fffcef]">
-                    {t('syncingArchive')}
-                  </span>
-                </motion.div>
-              ) : mainView === 'add' ? (
-                /* VIEW 1: "Add" (Modular Add View) */
-                <AddView
-                  key="add-view"
-                  onSave={handleSaveFromAddView}
-                  onCancel={() => setMainView('database')}
-                  existingPublishers={availablePublishers}
-                  existingAuthors={availableAuthors}
-                />
-              ) : mainView === 'search' ? (
-                /* VIEW 2: "Search" (Modular Alphabetical Search View) */
-                <SearchView
-                  key="search-view"
-                  mangas={mangas}
-                  viewMode={viewMode}
-                  onSelect={setSelectedManga}
-                  onEdit={handleOpenEdit}
-                  onDelete={handleDeleteManga}
-                  onOpenAdd={() => setMainView('add')}
-                  gridColumns={gridColumns}
-                />
-              ) : viewMode === 'grid' ? (
-                /* VIEW 3: "Database" (Main Collection Grid/List View) */
-                <MangaGrid
-                  key="database-grid"
-                  currentPage={currentPage}
-                  setCurrentPage={setCurrentPage}
-                  mangas={filteredAndSortedMangas}
-                  sortField={filter.sortField}
-                  onEdit={handleOpenEdit}
-                  onDelete={handleDeleteManga}
-                  onSelect={setSelectedManga}
-                  onOpenAddModal={() => setMainView('add')}
-                  onResetFilter={handleResetFilter}
-                  isFiltered={Boolean(filter.searchQuery || filter.selectedDemography || filter.selectedPublisher || filter.sortField !== 'score' || filter.sortOrder !== 'desc')}
-                  itemsPerPage={itemsPerPage}
-                  gridColumns={gridColumns}
-                />
-              ) : (
-                <MangaList
-                  key="database-list"
-                  currentPage={currentPage}
-                  setCurrentPage={setCurrentPage}
-                  mangas={filteredAndSortedMangas}
-                  sortField={filter.sortField}
-                  onEdit={handleOpenEdit}
-                  onDelete={handleDeleteManga}
-                  onSelect={setSelectedManga}
-                  onOpenAddModal={() => setMainView('add')}
-                  onResetFilter={handleResetFilter}
-                  isFiltered={Boolean(filter.searchQuery || filter.selectedDemography || filter.selectedPublisher || filter.sortField !== 'score' || filter.sortOrder !== 'desc')}
-                  itemsPerPage={itemsPerPage}
-                />
-              )}
+    <ViewContext.Provider value={view}>
+      <div className="min-h-screen flex flex-col relative" data-view={view}>
+        <Background view={view} paused={layerOpen} />
+        {/* Before the content, so that the keyboard reaches them without going through every series. */}
+        <FloatingNav
+          view={view}
+          onView={changeView}
+          count={mangas.length}
+          addFormId={ADD_FORM_ID}
+          onCancelAdd={() => cancelAdd.current()}
+        />
+        <LeftRail
+          open={openRail === 'left'}
+          onOpenChange={(open) => setOpenRail(open ? 'left' : null)}
+          mangas={mangas}
+          filter={filter}
+          onFilterChange={changeFilter}
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
+          columns={columns}
+          onColumnsChange={setColumns}
+          segments={segments}
+          activeSegment={wantedGroup}
+          onSegment={goToSegment}
+        />
+        <RightRail
+          open={openRail === 'right'}
+          onOpenChange={(open) => setOpenRail(open ? 'right' : null)}
+          page={page}
+          pages={pages}
+          onPage={changePage}
+          itemsPerPage={perPage}
+          onItemsPerPage={changePerPage}
+          sync={sync}
+          lastChange={lastChange}
+          onOpenModal={(name) => setModal({ name })}
+        />
+        <div className="flex-1 flex flex-col min-h-screen lg:pl-[72px] lg:pr-[72px]">
+          <Header
+            filter={filter}
+            viewMode={viewMode}
+            onViewModeChange={setViewMode}
+            onHome={() => {
+              setPage(1);
+              go('database', { fromTop: true });
+            }}
+            onOpenFilters={() => setOpenRail('left')}
+            onOpenMenu={() => setOpenRail('right')}
+          />
+          <main className="content-column w-full max-w-[2000px] mx-auto px-3 sm:px-5 md:px-7 lg:px-8 pt-0 pb-36 sm:pb-40 md:pb-44 flex flex-col flex-1">
+            <AnimatePresence mode="wait" onExitComplete={settle}>
+              {renderSection()}
             </AnimatePresence>
           </main>
         </div>
+        <AnimatePresence>
+          {modalContent && (
+            <Suspense key={modal?.name} fallback={null}>
+              {modalContent}
+            </Suspense>
+          )}
+        </AnimatePresence>
+        <NoticeBar />
       </div>
-
-      {/* Floating 3-Segment Bottom Navigation Bar */}
-      <FloatingNav
-        mainView={mainView}
-        onMainViewChange={setMainView}
-        filteredCount={filteredAndSortedMangas.length}
-        totalCount={mangas.length}
-      />
-
-
-
-      {/* =========================================
-          MODALS
-          ========================================= */}
-
-      {/* 3. Style Modal (UI Style Presets, Typography Fonts, Accent Color, Theme, Language) */}
-      <StyleModal
-        isOpen={isStyleModalOpen}
-        onClose={() => setIsStyleModalOpen(false)}
-        uiStyle={uiStyle}
-        onUiStyleChange={setUiStyle}
-        fontPreset={fontPreset}
-        onFontPresetChange={setFontPreset}
-        itemsPerPage={itemsPerPage}
-        onItemsPerPageChange={(val) => {
-          setItemsPerPage(val);
-          localStorage.setItem('manga_db_items_per_page', val.toString());
-          setCurrentPage(1);
-        }}
-        gridColumns={gridColumns}
-        onGridColumnsChange={handleGridColumnsChange}
-        mainView={mainView}
-      />
-
-      {/* 4. Delete Everything Modal */}
-      <DeleteAllModal
-        isOpen={isDeleteAllOpen}
-        onClose={() => setIsDeleteAllOpen(false)}
-        onConfirm={handleConfirmDeleteAll}
-        itemCount={mangas.length}
-        mainView={mainView}
-      />
-
-      {/* 5. Add / Edit Modal (for editing existing entries) */}
-      <AddEditModal
-        manga={editingManga}
-        isOpen={isAddEditOpen}
-        onClose={() => {
-          setIsAddEditOpen(false);
-          setEditingManga(null);
-        }}
-        onSave={handleSaveManga}
-        existingPublishers={availablePublishers}
-        existingAuthors={availableAuthors}
-        mainView={mainView}
-      />
-
-      {/* 6. Export Modal */}
-      <ExportModal
-        mangas={filteredAndSortedMangas}
-        isOpen={isExportOpen}
-        onClose={() => setIsExportOpen(false)}
-        mainView={mainView}
-      />
-
-      {/* 7. Import Modal */}
-      <ImportModal
-        isOpen={isImportOpen}
-        onClose={() => setIsImportOpen(false)}
-        onImportComplete={loadData}
-        mainView={mainView}
-      />
-
-      {/* 8. Backup Modal */}
-      <BackupModal
-        isOpen={isBackupOpen}
-        onClose={() => setIsBackupOpen(false)}
-        onRestored={loadData}
-        mainView={mainView}
-      />
-
-      {/* 8b. Database Maintenance Modal */}
-      <MaintenanceModal
-        isOpen={isMaintenanceOpen}
-        onClose={() => setIsMaintenanceOpen(false)}
-        onUpdated={loadData}
-        mainView={mainView}
-      />
-
-      {/* 9. Single Manga Delete Confirm Modal */}
-      <ConfirmModal
-        manga={deletingManga}
-        isOpen={!!deletingManga}
-        onClose={() => setDeletingManga(null)}
-        onConfirm={handleConfirmDelete}
-        mainView={mainView}
-      />
-
-      {/* 10. Statistics Modal */}
-      <StatsModal
-        mangas={mangas}
-        isOpen={isStatsOpen}
-        onClose={() => setIsStatsOpen(false)}
-        mainView={mainView}
-      />
-
-      {/* 11. Manga Detail View Modal */}
-      <MangaDetailModal
-        manga={selectedManga}
-        isOpen={!!selectedManga}
-        onClose={() => setSelectedManga(null)}
-        onEdit={handleOpenEdit}
-        onDelete={handleDeleteManga}
-        mainView={mainView}
-      />
-
-      {/* 12. Toast Feedback Notification */}
-      <Toast toast={toast} onClose={() => setToast(null)} mainView={mainView} />
-    </motion.div>
+    </ViewContext.Provider>
   );
 }
