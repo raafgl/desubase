@@ -18,7 +18,15 @@ import { type SearchMemory, SearchView } from './components/views/SearchView';
 import { useBoot } from './data/boot';
 import { deleteEverything, deleteManga, type MangaInput, revOf, saveManga, useCollection } from './data/collection';
 import { hasDraft, keepDraft, readDraft } from './data/draft';
-import { adoptCover, dropPending, markRead, markUpToDate, recoverPending, usePending } from './data/pending';
+import {
+  adoptCover,
+  beginPending,
+  dropPending,
+  markRead,
+  markUpToDate,
+  recoverPending,
+  usePending,
+} from './data/pending';
 import { useSyncState } from './data/sync';
 import { usePersistentState } from './hooks/usePersistentState';
 import { useSection } from './hooks/useSection';
@@ -27,7 +35,7 @@ import { useTranslation } from './i18n';
 import { useAnyLayerOpen } from './lib/layers';
 import { formOfPending } from './lib/mangaForm';
 import { notify } from './lib/notices';
-import { pendingOf } from './lib/pending';
+import { isCatalogued, pendingOf } from './lib/pending';
 import {
   buildSegments,
   DEFAULT_FILTER,
@@ -297,7 +305,7 @@ export function App() {
   const decide = async (
     target: PendingManga,
     decision: typeof dropPending,
-    notice: 'noticeDropped' | 'noticeRecovered'
+    notice: 'noticeDropped' | 'noticeRecovered' | 'noticeBegun'
   ) => {
     try {
       await decision(target.id);
@@ -509,6 +517,7 @@ export function App() {
             progress={unread.progress}
             onUpToDate={() => void catchUp([unread], t('noticeUpToDate', { name: unread.title }))}
             onFinish={() => askToRead(unread)}
+            onReturn={isCatalogued(unread.id) ? () => decide(unread, recoverPending, 'noticeRecovered') : undefined}
           />
         );
       }
@@ -518,6 +527,7 @@ export function App() {
             {...sheet}
             series={unread.pending}
             dropped={dropped.includes(unread)}
+            onBegin={() => decide(unread, beginPending, 'noticeBegun')}
             onRead={() => askToRead(unread)}
             onDrop={() => decide(unread, dropPending, 'noticeDropped')}
             onRecover={() => decide(unread, recoverPending, 'noticeRecovered')}

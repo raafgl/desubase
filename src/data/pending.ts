@@ -128,11 +128,24 @@ export function usePending(mangas: Manga[]): PendingState {
     const reading: PendingManga[] = [];
     // A series can be on both lists, each with an id of its own. Being read wins.
     const pages = new Set<string | undefined>();
-    for (const entry of readingList) {
-      if (isDone(entry)) continue;
-      const { manga } = entry;
+    const addReading = ({ manga }: CatalogueEntry) => {
       reading.push({ ...manga, progress: progressOf(manga.pending, markOf.get(manga.id)?.chapter) });
       pages.add(manga.pending.url);
+    };
+    const catalogued = new Set(catalogue.map((entry) => entry.manga.id));
+    const listed = new Set<string>();
+    for (const entry of readingList) {
+      const { id } = entry.manga;
+      // One that came from the catalogue is only being read while its mark says so.
+      if (isDone(entry) || (catalogued.has(id) && markOf.get(id)?.state !== 'reading')) continue;
+      addReading(entry);
+      listed.add(id);
+    }
+    // Begun a moment ago: its chapters arrive with the next update.
+    for (const entry of catalogue) {
+      const { id, pending: series } = entry.manga;
+      if (markOf.get(id)?.state !== 'reading' || listed.has(id) || isDone(entry)) continue;
+      if (!series.url || !pages.has(series.url)) addReading(entry);
     }
     for (const entry of catalogue) {
       const { id, pending: series } = entry.manga;
@@ -140,7 +153,7 @@ export function usePending(mangas: Manga[]): PendingState {
       (markOf.get(id)?.state === 'dropped' ? dropped : pending).push(entry.manga);
     }
     return {
-      available: { pending: catalogue.length > 0, reading: readingList.length > 0 },
+      available: { pending: catalogue.length > 0, reading: readingList.length > 0 || reading.length > 0 },
       pending,
       dropped,
       reading,
@@ -169,6 +182,8 @@ const mark = (id: string, state: PendingMark['state'], series?: string) => save(
 /** `series` is the one it became in the collection. */
 export const markRead = (id: string, series: string) => mark(id, 'read', series);
 export const dropPending = (id: string) => mark(id, 'dropped');
+export const beginPending = (id: string) => mark(id, 'reading');
+/** Back to the series still to read, whether it was dropped or being read. */
 export const recoverPending = (id: string) => mark(id, 'pending');
 /** Everything out so far has been read. */
 export const markUpToDate = (series: PendingSeries[]) =>

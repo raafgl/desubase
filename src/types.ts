@@ -63,10 +63,11 @@ export interface PendingSeries {
   cover?: boolean;
 
   // Only in the ones being read, brought up to date every day.
-  /** The last one out on MANGA Plus. */
+  /** The last one out, on MANGA Plus when it is there. */
   chapter?: string;
   /** YYYY-MM-DD. */
   chapterDate?: string;
+  /** Only on MANGA Plus. */
   chapterUrl?: string;
 }
 /** How far someone is with a series being read. */

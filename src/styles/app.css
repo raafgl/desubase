@@ -841,6 +841,21 @@ section .series-grid-container {
     overflow-y: auto;
   }
 }
+/* Three actions share the width of two. */
+.ds-foot:has(button:nth-child(3)) {
+  grid-template-columns: repeat(3, 1fr);
+}
+.ds-foot:has(button:nth-child(3)) button {
+  padding: 0 6px;
+  letter-spacing: 0.05em;
+}
+@media (max-width: 1023px) {
+  .ds-foot:has(button:nth-child(3)) button {
+    flex-direction: column;
+    gap: 6px;
+    line-height: 1.2;
+  }
+}
 .ds-choice {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1112,6 +1127,12 @@ section .series-grid-container {
   justify-content: center;
   gap: 10px;
   min-height: 52px;
+}
+@media (min-width: 1024px) {
+  /* Its lower line continues the one under the second cell of the rails. */
+  .ds-shelves {
+    height: 72px;
+  }
 }
 @media (max-width: 389px) {
   .ds-shelves button {

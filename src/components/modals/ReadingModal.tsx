@@ -9,6 +9,8 @@ interface ReadingModalProps extends SeriesSheetProps {
   progress: Progress;
   onUpToDate: () => void;
   onFinish: () => void;
+  /** Only for a series that came from the ones still to read. */
+  onReturn?: () => void;
 }
 
 const LOCALES: Record<Language, string> = { es: 'es-ES', en: 'en-GB' };
@@ -19,7 +21,7 @@ const formatDay = (day: string, language: Language) =>
     year: 'numeric',
   });
 
-export function ReadingModal({ series, progress, onUpToDate, onFinish, ...sheet }: ReadingModalProps) {
+export function ReadingModal({ series, progress, onUpToDate, onFinish, onReturn, ...sheet }: ReadingModalProps) {
   const { t, language } = useTranslation();
   const { chapter, chapterDate, chapterUrl, romaji, url } = series;
   const { seen, fresh } = progress;
@@ -66,6 +68,13 @@ export function ReadingModal({ series, progress, onUpToDate, onFinish, ...sheet 
           <a href={url} target="_blank" rel="noopener noreferrer" className="ds-link">
             {t('seeOnMangaUpdates')}
           </a>
+        </div>
+      )}
+      {onReturn && (
+        <div className="ds-detail__notes">
+          <button type="button" onClick={onReturn} className="ds-link">
+            {t('returnToPending')}
+          </button>
         </div>
       )}
     </SeriesSheet>

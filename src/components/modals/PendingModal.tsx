@@ -14,12 +14,13 @@ export const STATUS: Record<PendingSeries['status'], StringKey> = {
 interface PendingModalProps extends SeriesSheetProps {
   series: PendingSeries;
   dropped: boolean;
+  onBegin: () => void;
   onRead: () => void;
   onDrop: () => void;
   onRecover: () => void;
 }
 
-export function PendingModal({ series, dropped, onRead, onDrop, onRecover, ...sheet }: PendingModalProps) {
+export function PendingModal({ series, dropped, onBegin, onRead, onDrop, onRecover, ...sheet }: PendingModalProps) {
   const { t, language } = useTranslation();
   const { title, titleEs, titleEn, romaji, genres, awards, url } = series;
   const otherTitles = [...new Set([titleEs, titleEn, romaji])].filter((name) => name && name !== title);
@@ -45,6 +46,10 @@ export function PendingModal({ series, dropped, onRead, onDrop, onRecover, ...sh
       }
       footer={
         <>
+          <button type="button" onClick={onBegin} className="ui-hover">
+            <Icon name="book" />
+            {t('beginReading')}
+          </button>
           <button type="button" onClick={onRead} className="ui-hover">
             <Icon name="check" />
             {t('alreadyRead')}
