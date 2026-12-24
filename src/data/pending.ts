@@ -1,15 +1,16 @@
 import { liveQuery } from 'dexie';
 import { useEffect, useMemo, useState } from 'react';
 import { plain, splitAuthors } from '../lib/text';
-import type { Manga, PendingManga, PendingSeries } from '../types';
+import type { Manga, PendingManga, PendingSeries, Progress } from '../types';
 import { announceLocalChange } from './collection';
 import { storeCover } from './covers';
 import { db, type PendingMark } from './db';
 
 /**
- * Series still to read. They live apart from the collection: a catalogue that
- * only changes when a new one is published, and a small list of marks with
- * what was decided about each series. Refreshing the first never loses the second.
+ * Series still to read and series being read. They live apart from the
+ * collection: two lists that only change when new ones are published, and a few
+ * marks with what was decided about each series. Refreshing the lists never
+ * loses the marks.
  */
 
 /** Dressed as a series of the collection, so that grid, list, detail and search can show it. */
@@ -78,14 +79,23 @@ function readMatcher(mangas: Manga[]) {
 /* ------------------------------------------------------------------ */
 
 export interface PendingState {
-  /** Whether there is a catalogue on this device. Without one the shelf is not offered. */
-  available: boolean;
+  /** Whether each list is on this device. Without it, its shelf is not offered. */
+  available: { pending: boolean; reading: boolean };
   pending: PendingManga[];
   dropped: PendingManga[];
+  reading: PendingManga[];
+}
+
+function progressOf({ chapter }: PendingSeries, seen: string | undefined): Progress {
+  const last = Number(chapter);
+  if (seen === undefined || !(last > Number(seen))) return { seen, fresh: 0 };
+  // An extra such as 37.5 also counts as one.
+  return { seen, fresh: Math.max(1, Math.floor(last) - Math.floor(Number(seen))) };
 }
 
 export function usePending(mangas: Manga[]): PendingState {
   const [catalogue, setCatalogue] = useState<CatalogueEntry[]>([]);
+  const [readingList, setReadingList] = useState<CatalogueEntry[]>([]);
   const [marks, setMarks] = useState<PendingMark[]>([]);
 
   useEffect(() => {
@@ -93,6 +103,10 @@ export function usePending(mangas: Manga[]): PendingState {
     const subscriptions = [
       liveQuery(() => db.pending.toArray()).subscribe({
         next: (series) => setCatalogue(series.map(toEntry)),
+        error: fail,
+      }),
+      liveQuery(() => db.reading.toArray()).subscribe({
+        next: (series) => setReadingList(series.map(toEntry)),
         error: fail,
       }),
       liveQuery(() => db.pendingMarks.toArray()).subscribe({ next: setMarks, error: fail }),
@@ -104,34 +118,76 @@ export function usePending(mangas: Manga[]): PendingState {
     const markOf = new Map(marks.map((mark) => [mark.id, mark]));
     const inCollection = new Set(mangas.map((manga) => manga.id));
     const isRead = readMatcher(mangas);
+    // Deleting the series from the collection brings it back to the shelf.
+    const isDone = (entry: CatalogueEntry) => {
+      const mark = markOf.get(entry.manga.id);
+      return (mark?.state === 'read' && inCollection.has(mark.series ?? '')) || isRead(entry);
+    };
     const pending: PendingManga[] = [];
     const dropped: PendingManga[] = [];
-    for (const entry of catalogue) {
-      const mark = markOf.get(entry.manga.id);
-      // Deleting the series from the collection brings it back to the shelf.
-      if ((mark?.state === 'read' && inCollection.has(mark.series ?? '')) || isRead(entry)) continue;
-      (mark?.state === 'dropped' ? dropped : pending).push(entry.manga);
+    const reading: PendingManga[] = [];
+    // A series can be on both lists, each with an id of its own. Being read wins.
+    const pages = new Set<string | undefined>();
+    const addReading = ({ manga }: CatalogueEntry) => {
+      reading.push({ ...manga, progress: progressOf(manga.pending, markOf.get(manga.id)?.chapter) });
+      pages.add(manga.pending.url);
+    };
+    const catalogued = new Set(catalogue.map((entry) => entry.manga.id));
+    const listed = new Set<string>();
+    for (const entry of readingList) {
+      const { id } = entry.manga;
+      // One that came from the catalogue is only being read while its mark says so.
+      if (isDone(entry) || (catalogued.has(id) && markOf.get(id)?.state !== 'reading')) continue;
+      addReading(entry);
+      listed.add(id);
     }
-    return { available: catalogue.length > 0, pending, dropped };
-  }, [catalogue, marks, mangas]);
+    // Begun a moment ago: its chapters arrive with the next update.
+    for (const entry of catalogue) {
+      const { id, pending: series } = entry.manga;
+      if (markOf.get(id)?.state !== 'reading' || listed.has(id) || isDone(entry)) continue;
+      if (!series.url || !pages.has(series.url)) addReading(entry);
+    }
+    for (const entry of catalogue) {
+      const { id, pending: series } = entry.manga;
+      if (isDone(entry) || (series.url && pages.has(series.url))) continue;
+      (markOf.get(id)?.state === 'dropped' ? dropped : pending).push(entry.manga);
+    }
+    return {
+      available: { pending: catalogue.length > 0, reading: readingList.length > 0 || reading.length > 0 },
+      pending,
+      dropped,
+      reading,
+    };
+  }, [catalogue, readingList, marks, mangas]);
 }
 
 /* ------------------------------------------------------------------ */
 /* Deciding                                                            */
 /* ------------------------------------------------------------------ */
 
-async function mark(id: string, state: PendingMark['state'], series?: string) {
+async function save(changes: Omit<PendingMark, 'rev'>[]) {
   await db.transaction('rw', db.pendingMarks, async () => {
-    const previous = await db.pendingMarks.get(id);
-    await db.pendingMarks.put({ id, state, series, rev: Math.max(Date.now(), (previous?.rev ?? 0) + 1) });
+    for (const change of changes) {
+      const previous = await db.pendingMarks.get(change.id);
+      // The chapter stays, in case the series comes back to the shelf.
+      const chapter = change.chapter ?? previous?.chapter;
+      const rev = Math.max(Date.now(), (previous?.rev ?? 0) + 1);
+      await db.pendingMarks.put({ ...change, ...(chapter !== undefined && { chapter }), rev });
+    }
   });
   announceLocalChange();
 }
+const mark = (id: string, state: PendingMark['state'], series?: string) => save([{ id, state, series }]);
 
 /** `series` is the one it became in the collection. */
 export const markRead = (id: string, series: string) => mark(id, 'read', series);
 export const dropPending = (id: string) => mark(id, 'dropped');
+export const beginPending = (id: string) => mark(id, 'reading');
+/** Back to the series still to read, whether it was dropped or being read. */
 export const recoverPending = (id: string) => mark(id, 'pending');
+/** Everything out so far has been read. */
+export const markUpToDate = (series: PendingSeries[]) =>
+  save(series.map(({ id, chapter }) => ({ id, state: 'reading' as const, chapter })));
 
 /* ------------------------------------------------------------------ */
 /* Covers                                                              */

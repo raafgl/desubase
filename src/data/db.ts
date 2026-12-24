@@ -32,9 +32,11 @@ export interface Tombstone {
 export interface PendingMark {
   id: string;
   /** `pending` cancels an earlier decision. */
-  state: 'read' | 'dropped' | 'pending';
+  state: 'read' | 'dropped' | 'pending' | 'reading';
   /** The series of the collection it became, when it has been read. */
   series?: string;
+  /** The last chapter read, while it is being read. */
+  chapter?: string;
   rev: number;
 }
 
@@ -44,6 +46,7 @@ class CollectionDatabase extends Dexie {
   covers!: Table<CoverRecord, string>;
   tombstones!: Table<Tombstone, string>;
   pending!: Table<PendingSeries, string>;
+  reading!: Table<PendingSeries, string>;
   pendingMarks!: Table<PendingMark, string>;
   pendingCovers!: Table<{ id: string; blob: Blob }, string>;
   meta!: Table<{ key: string; value: unknown }, string>;
@@ -58,6 +61,7 @@ class CollectionDatabase extends Dexie {
     this.version(3).stores({});
     this.version(4).stores({ covers: 'hash', tombstones: 'id', meta: 'key' });
     this.version(5).stores({ pending: 'id', pendingMarks: 'id', pendingCovers: 'id' });
+    this.version(6).stores({ reading: 'id' });
   }
 }
 

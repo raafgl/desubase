@@ -12,7 +12,14 @@ import {
   readGithubConfig,
   saveGithubConfig,
 } from './remote/github';
-import { type PendingStore, RemoteError, type RemoteDoc, type RemoteStore, type SyncProblem } from './remote/types';
+import {
+  type ListName,
+  type PendingStore,
+  RemoteError,
+  type RemoteDoc,
+  type RemoteStore,
+  type SyncProblem,
+} from './remote/types';
 import { takeSnapshot } from './snapshots';
 
 /**
@@ -143,16 +150,21 @@ async function fetchCovers(store: RemoteStore, docs: RemoteDoc[]) {
   });
 }
 
-const CATALOGUE_KEY = 'pending:catalogue';
+const LIST_KEYS: Record<ListName, string> = { pending: 'pending:catalogue', reading: 'pending:reading' };
 
-/** The catalogue only comes down. The marks go both ways, the newest one winning. */
+/** The lists only come down. The marks go both ways, the newest one winning. */
 async function syncPending(store: PendingStore) {
-  const { marks, catalogue } = await store.pull(await getMeta<string>(CATALOGUE_KEY));
-  if (catalogue) {
-    await db.transaction('rw', db.pending, db.meta, async () => {
-      await db.pending.clear();
-      await db.pending.bulkPut(catalogue.items);
-      await setMeta(CATALOGUE_KEY, catalogue.version);
+  const { marks, lists } = await store.pull({
+    pending: await getMeta<string>(LIST_KEYS.pending),
+    reading: await getMeta<string>(LIST_KEYS.reading),
+  });
+  for (const name of Object.keys(lists) as ListName[]) {
+    const { version, items } = lists[name]!;
+    const table = db[name];
+    await db.transaction('rw', table, db.meta, async () => {
+      await table.clear();
+      await table.bulkPut(items);
+      await setMeta(LIST_KEYS[name], version);
     });
   }
   const remote = new Map(marks.map((mark) => [mark.id, mark]));

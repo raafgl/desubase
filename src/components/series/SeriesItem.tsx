@@ -1,6 +1,6 @@
 import { type ComponentType, type CSSProperties, type KeyboardEvent, memo } from 'react';
 import { countVolumes, useTranslation } from '../../i18n';
-import { editionsOf, pendingOf } from '../../lib/pending';
+import { editionsOf, pendingOf, progressOf } from '../../lib/pending';
 import type { Manga } from '../../types';
 import { Icon } from '../ui/Icon';
 import { Cover } from './Cover';
@@ -21,13 +21,31 @@ function useItem({ manga, index, onOpen }: SeriesItemProps) {
   const pending = pendingOf(manga);
   const year = pending ? pending.year : manga.readingYear;
   const editions = pending && editionsOf(pending);
+  const progress = progressOf(manga);
+  const chapter = pending?.chapter && t('chapterShort', { n: pending.chapter });
+  /** What a series being read says: chapters to catch up on, or the last one. */
+  const news = progress?.fresh ? t(progress.fresh === 1 ? 'freshOne' : 'freshMany', { n: progress.fresh }) : chapter;
+  const spoken = () => {
+    if (progress)
+      return [news, progress.seen !== undefined && !progress.fresh && t('newsDone')].filter(Boolean).join(', ');
+    return pending ? editions || t('licenseNone') : `${t('score')} ${score}`;
+  };
   return {
     t,
     year,
     /** The company worth knowing: who sells it, for a series still to be bought. */
     publisher: pending ? (pending.licenseEs ?? pending.licenseEn ?? manga.publisher) : manga.publisher,
-    /** The score, or the languages it can be bought in. */
-    badge: pending ? (
+    /** Set only for a series being read. */
+    progress,
+    /** The score, the languages it can be bought in or the chapters out. */
+    badge: progress ? (
+      news && (
+        <>
+          {progress.seen !== undefined && !progress.fresh && <Icon name="check" size={16} />}
+          {news}
+        </>
+      )
+    ) : pending ? (
       editions
     ) : (
       <>
@@ -39,7 +57,7 @@ function useItem({ manga, index, onOpen }: SeriesItemProps) {
       role: 'button',
       tabIndex: 0,
       'data-id': manga.id,
-      'aria-label': `${manga.title}, ${manga.authors}. ${pending ? editions || t('licenseNone') : `${t('score')} ${score}`}, ${year}`,
+      'aria-label': `${manga.title}, ${manga.authors}. ${spoken()}, ${year}`,
       style: { animationDelay: `${Math.min(index, 12) * 40}ms` } as CSSProperties,
       onClick: () => onOpen(manga),
       onKeyDown: (event: KeyboardEvent) => {
@@ -56,13 +74,14 @@ const same = (a: SeriesItemProps, b: SeriesItemProps) =>
   a.manga.updatedAt === b.manga.updatedAt &&
   a.manga.rev === b.manga.rev &&
   pendingOf(a.manga) === pendingOf(b.manga) &&
+  progressOf(a.manga)?.seen === progressOf(b.manga)?.seen &&
   a.cover === b.cover &&
   a.index === b.index &&
   a.onOpen === b.onOpen;
 
 export const SeriesCard: ComponentType<SeriesItemProps> = memo((item: SeriesItemProps) => {
   const { manga, cover } = item;
-  const { t, year, publisher, badge, props } = useItem(item);
+  const { t, year, publisher, progress, badge, props } = useItem(item);
   return (
     <div {...props} className="stagger-item series-card group relative flex flex-col cursor-pointer">
       <div className="relative w-full overflow-hidden bg-transparent mb-3.5 aspect-[2/3] border border-[#fffcef] rounded-none">
@@ -84,8 +103,14 @@ export const SeriesCard: ComponentType<SeriesItemProps> = memo((item: SeriesItem
         <div className="series-card__foot">
           <p title={manga.authors}>{manga.authors}</p>
           <p>
-            <span className="font-mono">{String(manga.volumes).padStart(2, '0')}</span>{' '}
-            {t(manga.volumes === 1 ? 'volumeOne' : 'volumeMany')}
+            {progress && !manga.volumes ? (
+              t('noVolumes')
+            ) : (
+              <>
+                <span className="font-mono">{String(manga.volumes).padStart(2, '0')}</span>{' '}
+                {t(manga.volumes === 1 ? 'volumeOne' : 'volumeMany')}
+              </>
+            )}
           </p>
         </div>
       </div>
@@ -95,9 +120,12 @@ export const SeriesCard: ComponentType<SeriesItemProps> = memo((item: SeriesItem
 
 export const SeriesRow: ComponentType<SeriesItemProps> = memo((item: SeriesItemProps) => {
   const { manga, cover } = item;
-  const { t, year, publisher, badge, props } = useItem(item);
+  const { t, year, publisher, progress, badge, props } = useItem(item);
   return (
-    <div {...props} className="stagger-item series-list-item series-row ui-hover">
+    <div
+      {...props}
+      className={`stagger-item series-list-item series-row ${progress ? 'series-row--reading' : ''} ui-hover`}
+    >
       <div className="series-row__cover">
         <Cover manga={manga} src={cover} />
       </div>
@@ -109,7 +137,7 @@ export const SeriesRow: ComponentType<SeriesItemProps> = memo((item: SeriesItemP
       <small className="series-row__demography">{manga.demography}</small>
       <div className="series-row__when">
         <span className="font-mono">{year}</span>
-        <small>{countVolumes(t, manga.volumes)}</small>
+        <small>{progress && !manga.volumes ? t('noVolumes') : countVolumes(t, manga.volumes)}</small>
       </div>
       {badge && <div className="ds-badge">{badge}</div>}
     </div>

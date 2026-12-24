@@ -16,6 +16,7 @@ const INDEX_TITLES: Record<GroupField, StringKey> = {
   publisher: 'indexPublisher',
   authors: 'indexAuthors',
   publicationYear: 'indexPublicationYear',
+  news: 'indexNews',
 };
 
 interface LeftRailProps {

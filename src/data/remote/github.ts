@@ -1,12 +1,13 @@
 import type { PendingSeries } from '../../types';
 import type { PendingMark } from '../db';
-import { type PendingStore, RemoteError, type RemoteDoc, type RemoteStore } from './types';
+import { type ListName, type PendingStore, RemoteError, type RemoteDoc, type RemoteStore } from './types';
 
 /**
  * On any website: a private GitHub repository. `collection.json` holds the
- * series and `covers/` the images. `pending/` has the series still to read: the
- * catalogue and its covers, which the app only reads, and the marks. The access key stays in this browser and
- * only ever travels to api.github.com.
+ * series and `covers/` the images. `pending/` has the series still to read and
+ * the ones being read: the lists and their covers, which the app only reads, and
+ * the marks. The access key stays in this browser and only ever travels to
+ * api.github.com.
  */
 export interface GithubConfig {
   owner: string;
@@ -18,6 +19,7 @@ const API = 'https://api.github.com';
 const CONFIG_KEY = 'desubase-github';
 const FILE = 'collection.json';
 const PENDING = 'pending';
+const LISTS: Record<ListName, string> = { pending: 'catalog.json', reading: 'reading.json' };
 const POLL_MS = 60_000;
 /** GitHub allows about 80 new files a minute. */
 const UPLOAD_GAP_MS = 800;
@@ -145,13 +147,17 @@ export function openGithubStore({ owner, repo, token }: GithubConfig): RemoteSto
   }
 
   const pending: PendingStore = {
-    async pull(knownVersion) {
+    async pull(known) {
       await readFolder();
       const { docs } = await readMarks();
-      const version = folder.get('catalog.json');
-      if (!version || version === knownVersion) return { marks: docs };
-      const { items } = await readFile<{ items: PendingSeries[] }>(version);
-      return { marks: docs, catalogue: { version, items } };
+      const lists: Awaited<ReturnType<PendingStore['pull']>>['lists'] = {};
+      for (const name of Object.keys(LISTS) as ListName[]) {
+        const version = folder.get(LISTS[name]);
+        if (!version || version === known[name]) continue;
+        const { items } = await readFile<{ items: PendingSeries[] }>(version);
+        lists[name] = { version, items };
+      }
+      return { marks: docs, lists };
     },
     async push(changes) {
       for (let attempt = 0; attempt < 5; attempt++) {

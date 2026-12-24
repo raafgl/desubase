@@ -1,9 +1,15 @@
 import type { Language } from '../i18n';
-import type { Manga, PendingManga, PendingSeries } from '../types';
+import type { Manga, PendingManga, PendingSeries, Progress } from '../types';
 
 const isPending = (manga: Manga): manga is PendingManga => 'pending' in manga;
 /** What the catalogue says of it, or undefined for a series of the collection. */
 export const pendingOf = (manga: Manga): PendingSeries | undefined => (isPending(manga) ? manga.pending : undefined);
+
+/** Whether it belongs to the catalogue of series still to read. The others were put straight on the list being read. */
+export const isCatalogued = (id: string) => id.startsWith('p');
+
+/** How far someone is with it, or undefined for a series that is not being read. */
+export const progressOf = (manga: Manga): Progress | undefined => (isPending(manga) ? manga.progress : undefined);
 
 /** "ES EN": where it can be bought, at a glance. */
 export const editionsOf = ({ licenseEs, licenseEn }: PendingSeries) =>
