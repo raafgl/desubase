@@ -6,9 +6,11 @@ import type {
   MangaFilter,
   PendingFilter,
   PendingManga,
+  ReadingFilter,
   Segment,
   VolumeRange,
 } from '../types';
+import { pendingOf, progressOf } from './pending';
 import { plain } from './text';
 
 export const DEFAULT_FILTER: MangaFilter = {
@@ -31,6 +33,15 @@ const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'bas
 const withoutMarks = (text: string) => text.replace(/^[^\p{L}\p{N}]+/u, '');
 const byTitle = (a: Manga, b: Manga) => collator.compare(withoutMarks(a.title), withoutMarks(b.title));
 
+/** Where a series being read stands: with chapters to catch up on first. */
+const NEWS = ['fresh', 'unmarked', 'done'] as const;
+const newsOf = (manga: Manga): (typeof NEWS)[number] => {
+  const progress = progressOf(manga);
+  if (progress?.fresh) return 'fresh';
+  return progress?.seen === undefined ? 'unmarked' : 'done';
+};
+const chapterDateOf = (manga: Manga) => pendingOf(manga)?.chapterDate ?? '';
+
 const COMPARE: Record<GroupField, (a: Manga, b: Manga) => number> = {
   title: byTitle,
   score: (a, b) => a.score - b.score,
@@ -40,6 +51,8 @@ const COMPARE: Record<GroupField, (a: Manga, b: Manga) => number> = {
   publicationYear: (a, b) => (a.publicationYear ?? 0) - (b.publicationYear ?? 0),
   demography: (a, b) => collator.compare(a.demography ?? '', b.demography ?? ''),
   publisher: (a, b) => collator.compare(a.publisher ?? '', b.publisher ?? ''),
+  news: (a, b) =>
+    NEWS.indexOf(newsOf(a)) - NEWS.indexOf(newsOf(b)) || collator.compare(chapterDateOf(b), chapterDateOf(a)),
 };
 
 export function queryMangas(mangas: Manga[], filter: MangaFilter) {
@@ -107,6 +120,20 @@ export function queryPending(series: PendingManga[], filter: PendingFilter) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Series being read                                                   */
+/* ------------------------------------------------------------------ */
+
+export const DEFAULT_READING_FILTER: ReadingFilter = { sortField: 'news', sortOrder: 'asc' };
+
+export const isDefaultReadingFilter = ({ sortField, sortOrder }: ReadingFilter) =>
+  sortField === DEFAULT_READING_FILTER.sortField && sortOrder === DEFAULT_READING_FILTER.sortOrder;
+
+export function queryReading(series: PendingManga[], { sortField, sortOrder }: ReadingFilter) {
+  const direction = sortOrder === 'desc' ? -1 : 1;
+  return [...series].sort((a, b) => direction * COMPARE[sortField](a, b) || byTitle(a, b));
+}
+
+/* ------------------------------------------------------------------ */
 /* Groups                                                              */
 /* ------------------------------------------------------------------ */
 
@@ -119,11 +146,18 @@ const VOLUME_RANGES: [limit: number, label: string][] = [
   [50, '41-50'],
 ];
 
+const NEWS_NAMES = { fresh: 'newsFresh', unmarked: 'newsUnmarked', done: 'newsDone' } as const;
+const NEWS_SHORT = { fresh: 'newsFreshShort', unmarked: 'newsUnmarkedShort', done: 'newsDone' } as const;
+
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** The heading a series falls under when the collection is sorted by `field`. */
-export function groupOf(manga: Manga, field: GroupField, t: Translate): { key: string; label: string } {
+export function groupOf(manga: Manga, field: GroupField, t: Translate): { key: string; label: string; short?: string } {
   switch (field) {
+    case 'news': {
+      const news = newsOf(manga);
+      return { key: `news-${news}`, label: t(NEWS_NAMES[news]), short: t(NEWS_SHORT[news]) };
+    }
     case 'score':
       return { key: `score-${Math.round(manga.score)}`, label: String(Math.round(manga.score)) };
     case 'readingYear':
@@ -160,14 +194,14 @@ export interface Group {
 export function buildSegments(mangas: Manga[], field: GroupField, itemsPerPage: ItemsPerPage, t: Translate): Segment[] {
   const segments = new Map<string, Segment>();
   mangas.forEach((manga, index) => {
-    const { key, label } = groupOf(manga, field, t);
+    const { key, label, short } = groupOf(manga, field, t);
     const segment = segments.get(key);
     if (segment) segment.count++;
     else {
       segments.set(key, {
         key,
         label,
-        shortLabel: /^\d$/.test(label) ? label.padStart(2, '0') : label.slice(0, 5),
+        shortLabel: short ?? (/^\d$/.test(label) ? label.padStart(2, '0') : label.slice(0, 5)),
         count: 1,
         page: itemsPerPage === 'all' ? 1 : Math.floor(index / itemsPerPage) + 1,
       });

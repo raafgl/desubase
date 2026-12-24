@@ -21,6 +21,7 @@ export interface SearchMemory {
 interface SearchViewProps {
   mangas: Manga[];
   /** Series still to read. They only appear when something is searched. */
+  reading: Manga[];
   pending: Manga[];
   viewMode: ViewMode;
   columns: GridColumns;
@@ -29,7 +30,7 @@ interface SearchViewProps {
   onAdd: () => void;
 }
 
-export function SearchView({ mangas, pending, viewMode, columns, memory, onOpen, onAdd }: SearchViewProps) {
+export function SearchView({ mangas, reading, pending, viewMode, columns, memory, onOpen, onAdd }: SearchViewProps) {
   const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState(memory.query);
@@ -37,14 +38,19 @@ export function SearchView({ mangas, pending, viewMode, columns, memory, onOpen,
   // Typing stays immediate; the results follow when there is time to paint them.
   const deferredQuery = useDeferredValue(query);
   const index = useMemo(() => buildSearchIndex(mangas), [mangas]);
+  const readingIndex = useMemo(() => buildSearchIndex(reading), [reading]);
   const pendingIndex = useMemo(() => buildSearchIndex(pending), [pending]);
   const read = useMemo(() => searchMangas(index, deferredQuery), [index, deferredQuery]);
+  const current = useMemo(
+    () => (deferredQuery.trim() ? searchMangas(readingIndex, deferredQuery) : []),
+    [readingIndex, deferredQuery]
+  );
   const unread = useMemo(
     () => (deferredQuery.trim() ? searchMangas(pendingIndex, deferredQuery) : []),
     [pendingIndex, deferredQuery]
   );
   /** One after the other, as they are seen. */
-  const results = useMemo(() => [...read, ...unread], [read, unread]);
+  const results = useMemo(() => [...read, ...current, ...unread], [read, current, unread]);
 
   const search = (text: string) => {
     setQuery(text);
@@ -77,10 +83,16 @@ export function SearchView({ mangas, pending, viewMode, columns, memory, onOpen,
   const groups = [
     { name: t('shelfRead'), total: read.length, first: 0, mangas: read.slice(0, shown) },
     {
+      name: t('shelfReading'),
+      total: current.length,
+      first: read.length,
+      mangas: current.slice(0, Math.max(0, shown - read.length)),
+    },
+    {
       name: t('shelfPending'),
       total: unread.length,
-      first: read.length,
-      mangas: unread.slice(0, Math.max(0, shown - read.length)),
+      first: read.length + current.length,
+      mangas: unread.slice(0, Math.max(0, shown - read.length - current.length)),
     },
   ].filter((group) => group.mangas.length);
   const Item = viewMode === 'grid' ? SeriesCard : SeriesRow;

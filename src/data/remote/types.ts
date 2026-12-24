@@ -11,12 +11,15 @@ export interface RemoteDoc {
   coverKey?: string;
 }
 
-/** The part of a store that keeps the series still to read. */
+/** The lists that only come down: the series still to read and the ones being read. */
+export type ListName = 'pending' | 'reading';
+
+/** The part of a store that keeps the series still to read and the ones being read. */
 export interface PendingStore {
-  /** `catalogue` is only there when it is not the version already `known`. */
-  pull(known: string | undefined): Promise<{
+  /** `lists` only has the ones that are not in the version already `known`. */
+  pull(known: Partial<Record<ListName, string>>): Promise<{
     marks: PendingMark[];
-    catalogue?: { version: string; items: PendingSeries[] };
+    lists: Partial<Record<ListName, { version: string; items: PendingSeries[] }>>;
   }>;
   push(marks: PendingMark[]): Promise<void>;
   downloadCover(id: string): Promise<Blob>;

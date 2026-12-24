@@ -4,21 +4,23 @@ import { moveWithArrows } from '../ui/Menu';
 
 interface ShelvesProps {
   shelf: Shelf;
-  counts: Record<Shelf, number>;
+  /** Series in each one. The ones that are absent are not offered. */
+  counts: Partial<Record<Shelf, number>>;
   onPick: (shelf: Shelf) => void;
 }
 
 const SHELVES = [
   { id: 'read', name: 'shelfRead' },
+  { id: 'reading', name: 'shelfReading' },
   { id: 'pending', name: 'shelfPending' },
 ] as const;
 
-/** The two halves of the database, from edge to edge. The one on screen is filled. */
+/** The parts of the database, from edge to edge. The one on screen is filled. */
 export function Shelves({ shelf, counts, onPick }: ShelvesProps) {
   const { t } = useTranslation();
   return (
     <div role="radiogroup" aria-label={t('shelves')} className="ds-shelves" onKeyDown={moveWithArrows}>
-      {SHELVES.map(({ id, name }) => (
+      {SHELVES.filter(({ id }) => counts[id] !== undefined).map(({ id, name }) => (
         <button
           key={id}
           type="button"

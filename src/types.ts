@@ -61,12 +61,26 @@ export interface PendingSeries {
   /** Has chapters in English on MangaDex. */
   mangadex?: boolean;
   cover?: boolean;
-}
-/** A pending series in the shape the views understand. It is never saved in the collection. */
-export type PendingManga = Manga & { pending: PendingSeries };
 
-/** The two halves of the database. */
-export type Shelf = 'read' | 'pending';
+  // Only in the ones being read, brought up to date every day.
+  /** The last one out on MANGA Plus. */
+  chapter?: string;
+  /** YYYY-MM-DD. */
+  chapterDate?: string;
+  chapterUrl?: string;
+}
+/** How far someone is with a series being read. */
+export interface Progress {
+  /** The last chapter read. Absent until it is marked for the first time. */
+  seen?: string;
+  /** Chapters out since then. */
+  fresh: number;
+}
+/** A series still to read, or being read, in the shape the views understand. It is never saved in the collection. */
+export type PendingManga = Manga & { pending: PendingSeries; progress?: Progress };
+
+/** The parts of the database. */
+export type Shelf = 'read' | 'reading' | 'pending';
 
 export type MainView = 'add' | 'database' | 'search';
 export type ViewMode = 'grid' | 'list';
@@ -76,8 +90,9 @@ export type ItemsPerPage = number | 'all';
 export type SortField = 'score' | 'title' | 'readingYear' | 'volumes' | 'demography' | 'publisher';
 export type SortOrder = 'asc' | 'desc';
 export type PendingSortField = 'title' | 'authors' | 'publicationYear' | 'volumes';
+export type ReadingSortField = 'news' | 'title' | 'authors' | 'volumes';
 /** Everything a shelf can be grouped by. */
-export type GroupField = SortField | PendingSortField;
+export type GroupField = SortField | PendingSortField | ReadingSortField;
 
 export interface MangaFilter {
   sortField: SortField;
@@ -104,6 +119,11 @@ export interface PendingFilter {
   genres: string[];
   award?: 'any' | 'Tsugi Manga' | 'Kono Manga' | 'Manga Taishō';
   mangadex?: 'yes' | 'no';
+}
+
+export interface ReadingFilter {
+  sortField: ReadingSortField;
+  sortOrder: SortOrder;
 }
 
 /** One group of the database (a score, a year, a publisher…) and the page where it starts. */

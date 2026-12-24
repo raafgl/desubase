@@ -4,7 +4,7 @@ import type { PendingSeries } from '../../types';
 import { Icon } from '../ui/Icon';
 import { Fact, SeriesSheet, type SeriesSheetProps, SheetNotes } from './SeriesSheet';
 
-const STATUS: Record<PendingSeries['status'], StringKey> = {
+export const STATUS: Record<PendingSeries['status'], StringKey> = {
   finished: 'statusFinished',
   ongoing: 'statusOngoing',
   hiatus: 'statusHiatus',
