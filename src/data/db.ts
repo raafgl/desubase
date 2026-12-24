@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import type { Manga } from '../types';
+import type { Manga, PendingSeries } from '../types';
 
 export interface CoverRecord {
   hash: string;
@@ -28,11 +28,24 @@ export interface Tombstone {
   rev: number;
 }
 
+/** What was decided about a pending series; the newest one wins when syncing. */
+export interface PendingMark {
+  id: string;
+  /** `pending` cancels an earlier decision. */
+  state: 'read' | 'dropped' | 'pending';
+  /** The series of the collection it became, when it has been read. */
+  series?: string;
+  rev: number;
+}
+
 class CollectionDatabase extends Dexie {
   mangas!: Table<Manga, string>;
   backups!: Table<SnapshotRecord, string>;
   covers!: Table<CoverRecord, string>;
   tombstones!: Table<Tombstone, string>;
+  pending!: Table<PendingSeries, string>;
+  pendingMarks!: Table<PendingMark, string>;
+  pendingCovers!: Table<{ id: string; blob: Blob }, string>;
   meta!: Table<{ key: string; value: unknown }, string>;
 
   constructor() {
@@ -44,6 +57,7 @@ class CollectionDatabase extends Dexie {
     });
     this.version(3).stores({});
     this.version(4).stores({ covers: 'hash', tombstones: 'id', meta: 'key' });
+    this.version(5).stores({ pending: 'id', pendingMarks: 'id', pendingCovers: 'id' });
   }
 }
 

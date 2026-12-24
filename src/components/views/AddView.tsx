@@ -15,8 +15,8 @@ export const ADD_FORM_ID = 'add-series-form';
 
 interface AddViewProps {
   mangas: Manga[];
-  /** Resolves to false when it could not be saved. */
-  onSave: (input: MangaInput) => Promise<boolean>;
+  /** Resolves to false when it could not be saved. `pendingId` is the pending series it comes from, if any. */
+  onSave: (input: MangaInput, pendingId: string) => Promise<boolean>;
   onLeave: () => void;
   /** Lets the floating bar cancel from outside. */
   cancelRef: { current: () => void };
@@ -35,7 +35,7 @@ export function AddView({ mangas, onSave, onLeave, cancelRef }: AddViewProps) {
     const input = form.submit();
     if (!input) return;
     setSaving(true);
-    if (await onSave(input)) {
+    if (await onSave(input, form.values.pendingId)) {
       clearDraft();
       onLeave();
     } else {

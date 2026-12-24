@@ -1,4 +1,5 @@
-import type { Manga } from '../../types';
+import type { Manga, PendingSeries } from '../../types';
+import type { PendingMark } from '../db';
 
 /** What each sync store keeps for one series. */
 export interface RemoteDoc {
@@ -8,6 +9,17 @@ export interface RemoteDoc {
   manga?: Omit<Manga, 'rev'>;
   /** Where the store keeps the cover file, when it has it. */
   coverKey?: string;
+}
+
+/** The part of a store that keeps the series still to read. */
+export interface PendingStore {
+  /** `catalogue` is only there when it is not the version already `known`. */
+  pull(known: string | undefined): Promise<{
+    marks: PendingMark[];
+    catalogue?: { version: string; items: PendingSeries[] };
+  }>;
+  push(marks: PendingMark[]): Promise<void>;
+  downloadCover(id: string): Promise<Blob>;
 }
 
 /** Reasons that need the person; anything else is retried later. */
@@ -28,6 +40,8 @@ export interface RemoteStore {
   /** Uploads files and returns where each one is: hash → key. */
   uploadCovers(files: { hash: string; blob: Blob }[]): Promise<Map<string, string>>;
   downloadCover(hash: string, key: string): Promise<Blob>;
+  /** Absent in the places that do not offer the pending series. */
+  pending?: PendingStore;
   /** Calls back when another device may have changed something. */
   subscribe(onChange: () => void): () => void;
 }

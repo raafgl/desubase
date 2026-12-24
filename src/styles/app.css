@@ -824,6 +824,16 @@ section .series-grid-container {
     display: none;
   }
 }
+/* The facts scroll on their own, so that the two actions are always at hand. */
+@media (min-width: 768px) {
+  .ds-detail {
+    grid-template-rows: minmax(0, 1fr) auto;
+    overflow: hidden;
+  }
+  .ds-detail__info {
+    overflow-y: auto;
+  }
+}
 .ds-choice {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1079,4 +1089,39 @@ section .series-grid-container {
   .ds-status.is-syncing i {
     animation: none;
   }
+}
+
+/* ---- shelves: read and still to read ---- */
+.ds-shelves {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-inline: calc(-1 * var(--gutter));
+  border-bottom: 1px solid var(--fg);
+}
+.ds-shelves button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+}
+.ds-shelves button + button {
+  border-left: 1px solid var(--fg);
+}
+.ds-shelves button:focus-visible {
+  outline-offset: -6px;
+}
+.ds-shelves b,
+.ds-found b {
+  font: 400 13px/1 var(--font-mono);
+  letter-spacing: 0;
+}
+.ds-found {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding-bottom: 16px;
+}
+section + section > .ds-found {
+  margin-top: 48px;
 }

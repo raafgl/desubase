@@ -2,7 +2,8 @@ import { useSyncExternalStore } from 'react';
 import type { Manga } from '../types';
 import { onLocalChange, revOf } from './collection';
 import { coverHash, hashBlob, storeCover } from './covers';
-import { db, getMeta, setMeta } from './db';
+import { db, getMeta, type PendingMark, setMeta } from './db';
+import { setCoverSource } from './pending';
 import { inParallel, openClaudeStore } from './remote/claude';
 import {
   clearGithubConfig,
@@ -11,7 +12,7 @@ import {
   readGithubConfig,
   saveGithubConfig,
 } from './remote/github';
-import { RemoteError, type RemoteDoc, type RemoteStore, type SyncProblem } from './remote/types';
+import { type PendingStore, RemoteError, type RemoteDoc, type RemoteStore, type SyncProblem } from './remote/types';
 import { takeSnapshot } from './snapshots';
 
 /**
@@ -142,6 +143,28 @@ async function fetchCovers(store: RemoteStore, docs: RemoteDoc[]) {
   });
 }
 
+const CATALOGUE_KEY = 'pending:catalogue';
+
+/** The catalogue only comes down. The marks go both ways, the newest one winning. */
+async function syncPending(store: PendingStore) {
+  const { marks, catalogue } = await store.pull(await getMeta<string>(CATALOGUE_KEY));
+  if (catalogue) {
+    await db.transaction('rw', db.pending, db.meta, async () => {
+      await db.pending.clear();
+      await db.pending.bulkPut(catalogue.items);
+      await setMeta(CATALOGUE_KEY, catalogue.version);
+    });
+  }
+  const remote = new Map(marks.map((mark) => [mark.id, mark]));
+  const changed: PendingMark[] = [];
+  await db.transaction('rw', db.pendingMarks, async () => {
+    const local = new Map((await db.pendingMarks.toArray()).map((mark) => [mark.id, mark]));
+    await db.pendingMarks.bulkPut(marks.filter((mark) => mark.rev > (local.get(mark.id)?.rev ?? 0)));
+    for (const mark of local.values()) if (mark.rev > (remote.get(mark.id)?.rev ?? 0)) changed.push(mark);
+  });
+  if (changed.length) await store.push(changed);
+}
+
 /** With the app open in two tabs, only one of them talks to the store at a time. */
 const exclusively = <T>(task: () => Promise<T>) =>
   navigator.locks ? navigator.locks.request('desubase-sync', task) : task();
@@ -173,6 +196,7 @@ async function round(current: RemoteStore) {
       await merge(docs);
       announceMerge(docs.length);
       await send(current, docs);
+      if (current.pending) await syncPending(current.pending);
       await fetchCovers(current, docs);
     });
     failures = 0;
@@ -224,6 +248,7 @@ function connect(next: RemoteStore, info: Partial<SyncState>) {
   storeIsFull = false;
   failures = 0;
   update({ status: 'syncing', problem: undefined, ...info });
+  setCoverSource(next.pending?.downloadCover ?? null);
   const offRemote = next.subscribe(() => schedule(400));
   const offLocal = onLocalChange(() => schedule(1_500));
   stopListening = () => {
@@ -238,6 +263,7 @@ function disconnect() {
   stopListening = () => {};
   clearTimeout(timer);
   store = null;
+  setCoverSource(null);
   update({ status: 'off', place: undefined, repository: undefined, problem: undefined, progress: undefined });
 }
 

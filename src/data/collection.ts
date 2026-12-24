@@ -51,6 +51,8 @@ export const onLocalChange = (listener: () => void) => {
   return () => void changeListeners.delete(listener);
 };
 
+export const announceLocalChange = () => changeListeners.forEach((listener) => listener());
+
 let askedToPersist = false;
 /** Asks the browser not to clear the collection when it runs low on space. */
 function askToPersist() {
@@ -73,7 +75,7 @@ async function commit(puts: Manga[], removedIds: string[]) {
     await db.tombstones.bulkPut(removedIds.map((id) => ({ id, rev: now })));
   });
   askToPersist();
-  changeListeners.forEach((listener) => listener());
+  announceLocalChange();
 }
 
 export const newId = () => `manga_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;

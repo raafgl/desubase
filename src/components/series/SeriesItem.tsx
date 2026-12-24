@@ -1,5 +1,6 @@
 import { type ComponentType, type CSSProperties, type KeyboardEvent, memo } from 'react';
 import { countVolumes, useTranslation } from '../../i18n';
+import { editionsOf, pendingOf } from '../../lib/pending';
 import type { Manga } from '../../types';
 import { Icon } from '../ui/Icon';
 import { Cover } from './Cover';
@@ -17,14 +18,28 @@ export interface SeriesItemProps {
 function useItem({ manga, index, onOpen }: SeriesItemProps) {
   const { t } = useTranslation();
   const score = Math.round(manga.score);
+  const pending = pendingOf(manga);
+  const year = pending ? pending.year : manga.readingYear;
+  const editions = pending && editionsOf(pending);
   return {
     t,
-    score,
+    year,
+    /** The company worth knowing: who sells it, for a series still to be bought. */
+    publisher: pending ? (pending.licenseEs ?? pending.licenseEn ?? manga.publisher) : manga.publisher,
+    /** The score, or the languages it can be bought in. */
+    badge: pending ? (
+      editions
+    ) : (
+      <>
+        <Icon name="star" size={16} />
+        {score}
+      </>
+    ),
     props: {
       role: 'button',
       tabIndex: 0,
       'data-id': manga.id,
-      'aria-label': `${manga.title}, ${manga.authors}. ${t('score')} ${score}, ${manga.readingYear}`,
+      'aria-label': `${manga.title}, ${manga.authors}. ${pending ? editions || t('licenseNone') : `${t('score')} ${score}`}, ${year}`,
       style: { animationDelay: `${Math.min(index, 12) * 40}ms` } as CSSProperties,
       onClick: () => onOpen(manga),
       onKeyDown: (event: KeyboardEvent) => {
@@ -40,28 +55,26 @@ const same = (a: SeriesItemProps, b: SeriesItemProps) =>
   a.manga.id === b.manga.id &&
   a.manga.updatedAt === b.manga.updatedAt &&
   a.manga.rev === b.manga.rev &&
+  pendingOf(a.manga) === pendingOf(b.manga) &&
   a.cover === b.cover &&
   a.index === b.index &&
   a.onOpen === b.onOpen;
 
 export const SeriesCard: ComponentType<SeriesItemProps> = memo((item: SeriesItemProps) => {
   const { manga, cover } = item;
-  const { t, score, props } = useItem(item);
+  const { t, year, publisher, badge, props } = useItem(item);
   return (
     <div {...props} className="stagger-item series-card group relative flex flex-col cursor-pointer">
       <div className="relative w-full overflow-hidden bg-transparent mb-3.5 aspect-[2/3] border border-[#fffcef] rounded-none">
         <Cover manga={manga} src={cover} />
         <div className="series-card__strip">
           <span>
-            <span className="font-mono">{manga.readingYear}</span>
-            <span className="truncate">{[manga.publisher, manga.demography].filter(Boolean).join(' · ')}</span>
+            <span className="font-mono">{year}</span>
+            <span className="truncate">{[publisher, manga.demography].filter(Boolean).join(' · ')}</span>
           </span>
           <Icon name="arrow-right" size={16} />
         </div>
-        <div className="series-card__score ds-badge">
-          <Icon name="star" size={16} />
-          {score}
-        </div>
+        {badge && <div className="series-card__score ds-badge">{badge}</div>}
       </div>
       <div className="relative flex flex-col flex-1 px-1 pb-3">
         <span className="series-card__rule" />
@@ -82,7 +95,7 @@ export const SeriesCard: ComponentType<SeriesItemProps> = memo((item: SeriesItem
 
 export const SeriesRow: ComponentType<SeriesItemProps> = memo((item: SeriesItemProps) => {
   const { manga, cover } = item;
-  const { t, score, props } = useItem(item);
+  const { t, year, publisher, badge, props } = useItem(item);
   return (
     <div {...props} className="stagger-item series-list-item series-row ui-hover">
       <div className="series-row__cover">
@@ -91,17 +104,14 @@ export const SeriesRow: ComponentType<SeriesItemProps> = memo((item: SeriesItemP
       <h3 className="series-row__title">{manga.title}</h3>
       <div className="series-row__who">
         <span title={manga.authors}>{manga.authors}</span>
-        <small title={manga.publisher}>{manga.publisher}</small>
+        <small title={publisher}>{publisher}</small>
       </div>
       <small className="series-row__demography">{manga.demography}</small>
       <div className="series-row__when">
-        <span className="font-mono">{manga.readingYear}</span>
+        <span className="font-mono">{year}</span>
         <small>{countVolumes(t, manga.volumes)}</small>
       </div>
-      <div className="ds-badge">
-        <Icon name="star" size={16} />
-        {score}
-      </div>
+      {badge && <div className="ds-badge">{badge}</div>}
     </div>
   );
 }, same);
