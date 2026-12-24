@@ -20,6 +20,8 @@ export interface SearchMemory {
 
 interface SearchViewProps {
   mangas: Manga[];
+  /** Series still to read. They only appear when something is searched. */
+  pending: Manga[];
   viewMode: ViewMode;
   columns: GridColumns;
   memory: SearchMemory;
@@ -27,7 +29,7 @@ interface SearchViewProps {
   onAdd: () => void;
 }
 
-export function SearchView({ mangas, viewMode, columns, memory, onOpen, onAdd }: SearchViewProps) {
+export function SearchView({ mangas, pending, viewMode, columns, memory, onOpen, onAdd }: SearchViewProps) {
   const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState(memory.query);
@@ -35,7 +37,14 @@ export function SearchView({ mangas, viewMode, columns, memory, onOpen, onAdd }:
   // Typing stays immediate; the results follow when there is time to paint them.
   const deferredQuery = useDeferredValue(query);
   const index = useMemo(() => buildSearchIndex(mangas), [mangas]);
-  const results = useMemo(() => searchMangas(index, deferredQuery), [index, deferredQuery]);
+  const pendingIndex = useMemo(() => buildSearchIndex(pending), [pending]);
+  const read = useMemo(() => searchMangas(index, deferredQuery), [index, deferredQuery]);
+  const unread = useMemo(
+    () => (deferredQuery.trim() ? searchMangas(pendingIndex, deferredQuery) : []),
+    [pendingIndex, deferredQuery]
+  );
+  /** One after the other, as they are seen. */
+  const results = useMemo(() => [...read, ...unread], [read, unread]);
 
   const search = (text: string) => {
     setQuery(text);
@@ -65,6 +74,15 @@ export function SearchView({ mangas, viewMode, columns, memory, onOpen, onAdd }:
   const latest = useRef(results);
   latest.current = results;
   const open = useMemo(() => (manga: Manga) => onOpen(manga, latest.current), [onOpen]);
+  const groups = [
+    { name: t('shelfRead'), total: read.length, first: 0, mangas: read.slice(0, shown) },
+    {
+      name: t('shelfPending'),
+      total: unread.length,
+      first: read.length,
+      mangas: unread.slice(0, Math.max(0, shown - read.length)),
+    },
+  ].filter((group) => group.mangas.length);
   const Item = viewMode === 'grid' ? SeriesCard : SeriesRow;
 
   return (
@@ -101,14 +119,30 @@ export function SearchView({ mangas, viewMode, columns, memory, onOpen, onAdd }:
         {deferredQuery && countSeries(t, results.length)}
       </p>
       {results.length ? (
-        <div
-          key={viewMode}
-          className={viewMode === 'grid' ? `series-grid-container manga-grid-cols-${columns}` : 'series-list-container'}
-        >
-          {results.slice(0, shown).map((manga, i) => (
-            <Item key={manga.id} manga={manga} cover={coverSrc(manga.coverImage)} index={i} onOpen={open} />
-          ))}
-        </div>
+        groups.map((group) => (
+          <section key={`${viewMode}-${group.first}`}>
+            {unread.length > 0 && (
+              <h2 className="ds-lab ds-found">
+                {group.name} <b>{group.total}</b>
+              </h2>
+            )}
+            <div
+              className={
+                viewMode === 'grid' ? `series-grid-container manga-grid-cols-${columns}` : 'series-list-container'
+              }
+            >
+              {group.mangas.map((manga, i) => (
+                <Item
+                  key={manga.id}
+                  manga={manga}
+                  cover={coverSrc(manga.coverImage)}
+                  index={group.first + i}
+                  onOpen={open}
+                />
+              ))}
+            </div>
+          </section>
+        ))
       ) : (
         <EmptyState
           symbol="search"

@@ -22,18 +22,20 @@ interface OptionRowProps<T extends string | number> {
 
 const STEP: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
+/** Arrow keys go through the options of a group and pick them. */
+export const moveWithArrows = (event: KeyboardEvent<HTMLDivElement>) => {
+  const step = STEP[event.key];
+  if (!step) return;
+  event.preventDefault();
+  const buttons = [...event.currentTarget.querySelectorAll('button')];
+  const index = buttons.indexOf(event.target as HTMLButtonElement) + step + buttons.length;
+  const next = buttons[index % buttons.length];
+  next.focus();
+  next.click();
+};
+
 /** A setting: its name and every option in the same row. The active one is filled. */
 export function OptionRow<T extends string | number>({ label, value, options, onPick }: OptionRowProps<T>) {
-  const moveWithArrows = (event: KeyboardEvent<HTMLDivElement>) => {
-    const step = STEP[event.key];
-    if (!step) return;
-    event.preventDefault();
-    const buttons = [...event.currentTarget.querySelectorAll('button')];
-    const index = buttons.indexOf(event.target as HTMLButtonElement) + step + buttons.length;
-    const next = buttons[index % buttons.length];
-    next.focus();
-    next.click();
-  };
   return (
     <div className="ds-set">
       <span aria-hidden="true">{label}</span>

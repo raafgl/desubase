@@ -1,4 +1,5 @@
 import type { Manga } from '../types';
+import { pendingOf } from './pending';
 
 /** Lower case without accents, for comparing and searching. */
 export const plain = (value: unknown) =>
@@ -45,9 +46,11 @@ export const buildSearchIndex = (mangas: Manga[]): SearchEntry[] =>
     manga,
     title: plain(`${manga.title} ${manga.originalTitle ?? ''}`).trim(),
     authors: plain(manga.authors),
-    publisher: plain(manga.publisher),
+    publisher: plain(
+      [manga.publisher, pendingOf(manga)?.licenseEs, pendingOf(manga)?.licenseEn].filter(Boolean).join(' ')
+    ),
     notes: plain(manga.notes),
-    facts: new Set([plain(manga.demography), String(manga.readingYear)]),
+    facts: new Set([plain(manga.demography), String(manga.readingYear || manga.publicationYear)]),
   }));
 
 const startsWord = (text: string, word: string) => {

@@ -1,8 +1,11 @@
-import { RemoteError, type RemoteDoc, type RemoteStore } from './types';
+import type { PendingSeries } from '../../types';
+import type { PendingMark } from '../db';
+import { type PendingStore, RemoteError, type RemoteDoc, type RemoteStore } from './types';
 
 /**
  * On any website: a private GitHub repository. `collection.json` holds the
- * series and `covers/` the images. The access key stays in this browser and
+ * series and `covers/` the images. `pending/` has the series still to read: the
+ * catalogue and its covers, which the app only reads, and the marks. The access key stays in this browser and
  * only ever travels to api.github.com.
  */
 export interface GithubConfig {
@@ -14,6 +17,7 @@ export interface GithubConfig {
 const API = 'https://api.github.com';
 const CONFIG_KEY = 'desubase-github';
 const FILE = 'collection.json';
+const PENDING = 'pending';
 const POLL_MS = 60_000;
 /** GitHub allows about 80 new files a minute. */
 const UPLOAD_GAP_MS = 800;
@@ -119,7 +123,72 @@ export function openGithubStore({ owner, repo, token }: GithubConfig): RemoteSto
     return true;
   }
 
+  /* The listing of the folder says in one request whether anything in it has changed. */
+  let folderEtag = '';
+  let folder = new Map<string, string>();
+  let marks: { sha?: string; docs: PendingMark[] } = { docs: [] };
+
+  async function readFolder() {
+    const response = await call(`/contents/${PENDING}`, {
+      headers: folderEtag ? { 'If-None-Match': folderEtag } : {},
+    });
+    if (response.status === 304) return;
+    const files: { name: string; sha: string }[] = response.status === 404 ? [] : await json(response);
+    folder = new Map(files.map((file) => [file.name, file.sha]));
+    folderEtag = response.headers.get('etag') ?? '';
+  }
+  const readFile = async <T>(sha: string): Promise<T> => json(await call(`/git/blobs/${sha}`, { raw: true }));
+  async function readMarks() {
+    const sha = folder.get('marks.json');
+    if (sha !== marks.sha) marks = { sha, docs: sha ? (await readFile<{ docs: PendingMark[] }>(sha)).docs : [] };
+    return marks;
+  }
+
+  const pending: PendingStore = {
+    async pull(knownVersion) {
+      await readFolder();
+      const { docs } = await readMarks();
+      const version = folder.get('catalog.json');
+      if (!version || version === knownVersion) return { marks: docs };
+      const { items } = await readFile<{ items: PendingSeries[] }>(version);
+      return { marks: docs, catalogue: { version, items } };
+    },
+    async push(changes) {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const { sha, docs } = await readMarks();
+        const merged = new Map(docs.map((doc) => [doc.id, doc]));
+        for (const change of changes)
+          if ((merged.get(change.id)?.rev ?? -1) <= change.rev) merged.set(change.id, change);
+        const next = [...merged.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
+        const bytes = new TextEncoder().encode(JSON.stringify({ version: 1, docs: next }, null, 1));
+        const response = await post(
+          `/contents/${PENDING}/marks.json`,
+          { message: 'Update pending series', content: toBase64(bytes), sha },
+          'PUT'
+        );
+        folderEtag = '';
+        // Another device saved first: read again and merge.
+        if (response.status === 409 || response.status === 422) {
+          await wait(300 + Math.random() * 700);
+          await readFolder();
+          continue;
+        }
+        const saved: string = (await json(response)).content.sha;
+        folder.set('marks.json', saved);
+        marks = { sha: saved, docs: next };
+        return;
+      }
+      throw new Error('GitHub conflict');
+    },
+    async downloadCover(id) {
+      const response = await call(`/contents/${PENDING}/covers/${id}.webp`, { raw: true });
+      if (!response.ok) throw new Error(`cover ${response.status}`);
+      return response.blob();
+    },
+  };
+
   return {
+    pending,
     name: `github:${owner}/${repo}`,
     check,
     async pull() {

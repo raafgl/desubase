@@ -7,9 +7,12 @@ let draft: FormValues | null = null;
 let timer = 0;
 
 export const readDraft = () => draft ?? emptyForm();
+export const hasDraft = () => draft !== null;
 
 export async function loadDraft() {
-  draft = (await getMeta<FormValues>('draft')) ?? null;
+  const saved = await getMeta<Partial<FormValues>>('draft');
+  // One from an earlier version may lack the newest fields.
+  draft = saved ? { ...emptyForm(), ...saved } : null;
   if (draft) await prepareCovers([draft]);
 }
 

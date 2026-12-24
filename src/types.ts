@@ -30,6 +30,44 @@ export interface Manga {
   exactReadingDate?: string;
 }
 
+/** A series still to read, as the catalogue describes it. */
+export interface PendingSeries {
+  id: string;
+  /** The one to show: Spanish edition, English edition or romaji, in that order. */
+  title: string;
+  titleEs?: string;
+  titleEn?: string;
+  romaji?: string;
+  /** Other titles, only for searching. */
+  names?: string[];
+  /** Comma-separated names. */
+  authors: string;
+  /** 0 when no volume has come out yet. */
+  volumes: number;
+  /** Year it began in Japan. */
+  year: number;
+  status: 'finished' | 'ongoing' | 'hiatus' | 'cancelled';
+  demography?: string;
+  /** The original, Japanese one, as in the collection. */
+  publisher?: string;
+  /** Publishers of the Spanish and English editions. */
+  licenseEs?: string;
+  licenseEn?: string;
+  /** In Spanish, the most telling first. */
+  genres?: string[];
+  awards?: string[];
+  /** Its page on MangaUpdates. */
+  url?: string;
+  /** Has chapters in English on MangaDex. */
+  mangadex?: boolean;
+  cover?: boolean;
+}
+/** A pending series in the shape the views understand. It is never saved in the collection. */
+export type PendingManga = Manga & { pending: PendingSeries };
+
+/** The two halves of the database. */
+export type Shelf = 'read' | 'pending';
+
 export type MainView = 'add' | 'database' | 'search';
 export type ViewMode = 'grid' | 'list';
 export type GridColumns = 5 | 6 | 7 | 8;
@@ -37,6 +75,9 @@ export type ItemsPerPage = number | 'all';
 
 export type SortField = 'score' | 'title' | 'readingYear' | 'volumes' | 'demography' | 'publisher';
 export type SortOrder = 'asc' | 'desc';
+export type PendingSortField = 'title' | 'authors' | 'publicationYear' | 'volumes';
+/** Everything a shelf can be grouped by. */
+export type GroupField = SortField | PendingSortField;
 
 export interface MangaFilter {
   sortField: SortField;
@@ -48,6 +89,21 @@ export interface MangaFilter {
   maxScore?: number;
   minYear?: number;
   maxYear?: number;
+}
+
+export type VolumeRange = '0' | '1' | '2-5' | '6-10' | '11-20' | '21-';
+export interface PendingFilter {
+  /** Dropped series are kept apart, in case one is wanted back. */
+  dropped: boolean;
+  sortField: PendingSortField;
+  sortOrder: SortOrder;
+  license?: 'es' | 'en' | 'both' | 'none';
+  status?: 'finished' | 'ongoing';
+  volumes?: VolumeRange;
+  /** A series must have them all. */
+  genres: string[];
+  award?: 'any' | 'Tsugi Manga' | 'Kono Manga' | 'Manga Taishō';
+  mangadex?: 'yes' | 'no';
 }
 
 /** One group of the database (a score, a year, a publisher…) and the page where it starts. */

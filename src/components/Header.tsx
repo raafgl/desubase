@@ -1,12 +1,12 @@
 import { useTranslation } from '../i18n';
-import { isDefaultFilter } from '../lib/query';
 import { useView } from '../lib/view';
-import type { MangaFilter, ViewMode } from '../types';
+import type { ViewMode } from '../types';
 import { Wordmark } from './ui/Brand';
 import { Icon } from './ui/Icon';
 
 interface HeaderProps {
-  filter: MangaFilter;
+  /** Whether filters or order differ from the usual ones. */
+  filtered: boolean;
   viewMode: ViewMode;
   onViewModeChange: (mode: ViewMode) => void;
   onHome: () => void;
@@ -15,7 +15,7 @@ interface HeaderProps {
 }
 
 /** The logo, and on phones and tablets the buttons that open the side panels. */
-export function Header({ filter, viewMode, onViewModeChange, onHome, onOpenFilters, onOpenMenu }: HeaderProps) {
+export function Header({ filtered, viewMode, onViewModeChange, onHome, onOpenFilters, onOpenMenu }: HeaderProps) {
   const { t } = useTranslation();
   const view = useView();
   const switchLabel = t(viewMode === 'grid' ? 'switchToList' : 'switchToGrid');
@@ -27,7 +27,7 @@ export function Header({ filter, viewMode, onViewModeChange, onHome, onOpenFilte
           onClick={onOpenFilters}
           disabled={view !== 'database'}
           aria-label={t('openFilters')}
-          className={`ds-top__btn ui-hover ${isDefaultFilter(filter) ? '' : 'is-on'}`}
+          className={`ds-top__btn ui-hover ${filtered ? 'is-on' : ''}`}
         >
           <Icon name="sliders" />
           <span>{t('filters')}</span>

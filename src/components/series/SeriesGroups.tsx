@@ -6,14 +6,14 @@ import { useWindowWidth } from '../../hooks/useWindowWidth';
 import { countSeries, useTranslation } from '../../i18n';
 import { foldTransition } from '../../lib/motion';
 import type { Group } from '../../lib/query';
-import type { GridColumns, Manga, SortField, ViewMode } from '../../types';
+import type { GridColumns, GroupField, Manga, ViewMode } from '../../types';
 import { Icon } from '../ui/Icon';
 import { SectionBand } from '../ui/SectionBand';
 import { SeriesCard, SeriesRow } from './SeriesItem';
 
 interface GroupSectionProps {
   group: Group;
-  field: SortField;
+  field: GroupField;
   topLine: boolean;
   style?: CSSProperties;
   children: ReactNode;
@@ -89,7 +89,7 @@ const RAILS_AND_GUTTERS = 208;
 
 interface SeriesGroupsProps {
   groups: Group[];
-  field: SortField;
+  field: GroupField;
   viewMode: ViewMode;
   columns: GridColumns;
   onOpen: (manga: Manga) => void;

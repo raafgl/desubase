@@ -1,16 +1,16 @@
 import { motion } from 'motion/react';
-import { useMemo } from 'react';
+import { type ReactNode, useMemo } from 'react';
 import { useTranslation } from '../../i18n';
 import { viewMotion } from '../../lib/motion';
-import { buildPage, isRestricted } from '../../lib/query';
-import type { GridColumns, ItemsPerPage, Manga, MangaFilter, Segment, ViewMode } from '../../types';
+import { buildPage } from '../../lib/query';
+import type { GridColumns, ItemsPerPage, GroupField, Manga, Segment, ViewMode } from '../../types';
 import { SeriesGroups } from '../series/SeriesGroups';
-import { EmptyState } from '../ui/EmptyState';
 
 interface DatabaseViewProps {
   /** Already filtered and sorted. */
   mangas: Manga[];
-  filter: MangaFilter;
+  /** What they are grouped by. */
+  field: GroupField;
   segments: Segment[];
   page: number;
   pages: number;
@@ -19,14 +19,15 @@ interface DatabaseViewProps {
   columns: GridColumns;
   onPage: (page: number) => void;
   onOpen: (manga: Manga) => void;
-  onAdd: () => void;
-  onImport: () => void;
-  onResetFilter: () => void;
+  /** The choice between read and pending, if there is one. */
+  shelves?: ReactNode;
+  /** Shown when there are no series. */
+  empty: ReactNode;
 }
 
 export function DatabaseView({
   mangas,
-  filter,
+  field,
   segments,
   page,
   pages,
@@ -35,42 +36,27 @@ export function DatabaseView({
   columns,
   onPage,
   onOpen,
-  onAdd,
-  onImport,
-  onResetFilter,
+  shelves,
+  empty,
 }: DatabaseViewProps) {
   const { t } = useTranslation();
   const groups = useMemo(
-    () => buildPage(mangas, filter.sortField, page, itemsPerPage, segments, t),
-    [mangas, filter.sortField, page, itemsPerPage, segments, t]
+    () => buildPage(mangas, field, page, itemsPerPage, segments, t),
+    [mangas, field, page, itemsPerPage, segments, t]
   );
 
-  if (!mangas.length) {
-    return isRestricted(filter) ? (
-      <EmptyState symbol="database" title={t('noMatchTitle')} text={t('noMatchFilters')}>
-        <button type="button" onClick={onResetFilter} className="ds-main ui-hover">
-          {t('resetFilters')}
-        </button>
-      </EmptyState>
-    ) : (
-      <EmptyState symbol="database" title={t('emptyTitle')} text={t('emptyText')}>
-        <button type="button" onClick={onAdd} className="ds-main ui-hover">
-          {t('addSeries')}
-        </button>
-        <button type="button" onClick={onImport} className="ds-quiet ui-hover">
-          {t('importData')}
-        </button>
-      </EmptyState>
-    );
-  }
+  // Without shelves, the empty state fills the section by itself.
+  if (!mangas.length && !shelves) return empty;
 
   return (
     <motion.div exit={viewMotion.exit}>
+      {shelves}
+      {!mangas.length && empty}
       <SeriesGroups
         // A new page or another order enters again from the top.
-        key={`${viewMode}-${filter.sortField}-${page}`}
+        key={`${viewMode}-${field}-${page}`}
         groups={groups}
-        field={filter.sortField}
+        field={field}
         viewMode={viewMode}
         columns={columns}
         onOpen={onOpen}
