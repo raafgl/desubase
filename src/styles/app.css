@@ -1163,3 +1163,96 @@ section .series-grid-container {
 section + section > .ds-found {
   margin-top: 48px;
 }
+
+/* ---- a link that fills in the form, and what is only asked of a series that has not been read ---- */
+.ds-f--link {
+  grid-column: span 12;
+  border-right: 0;
+}
+.ds-link-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.ds-form .ds-f--link input {
+  font-size: 20px !important;
+}
+.ds-view--add .ds-f--link {
+  min-height: 0;
+}
+.ds-f--state {
+  grid-column: span 3;
+  order: 2;
+}
+.ds-f--began {
+  grid-column: span 4;
+  order: 4;
+  border-right: 0;
+}
+.ds-f--license,
+.ds-f--genres {
+  order: 5;
+  border-bottom: 0;
+}
+.ds-f--license {
+  grid-column: span 3;
+}
+.ds-f--genres {
+  grid-column: span 6;
+  border-right: 0;
+}
+/* Long names in narrow cells, and many genres. */
+.ds-form :is(.ds-f--license, .ds-f--genres) input {
+  font-size: 18px !important;
+}
+.ds-f--genres .ds-name {
+  font-size: 18px;
+}
+.ds-detail__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+}
+@media (min-width: 1024px) {
+  /* The shelves above. */
+  .ds-view--add .ds-shelves ~ form .ds-form {
+    --fh: max(500px, calc(100svh - 72px - 72px - 137px - 112px));
+  }
+}
+@media (min-width: 1280px) {
+  .ds-view--add .ds-form__grid:has(.ds-f--link) {
+    grid-template-rows: auto auto 1fr 1fr 1.7fr;
+  }
+  .ds-view--add .ds-form__grid:has(.ds-f--link):has(.ds-f--state) {
+    grid-template-rows: auto auto 1fr 1fr auto;
+  }
+}
+@media (max-width: 767px) {
+  .ds-form .ds-f--link input {
+    font-size: 16px !important;
+  }
+}
+@media (max-width: 1279px) {
+  .ds-f--state {
+    grid-column: span 6;
+    border-right: 0;
+  }
+  .ds-form__grid:has(.ds-f--state) .ds-f--volumes,
+  .ds-form__grid:has(.ds-f--state) .ds-f--demography,
+  .ds-f--began,
+  .ds-f--license {
+    grid-column: span 6;
+  }
+  .ds-form__grid:has(.ds-f--state) .ds-f--demography {
+    border-right: 1px solid var(--fg);
+  }
+  .ds-f--license {
+    border-bottom: 1px solid var(--fg);
+  }
+  .ds-f--license + .ds-f--license {
+    border-right: 0;
+  }
+  .ds-f--genres {
+    grid-column: span 12;
+  }
+}

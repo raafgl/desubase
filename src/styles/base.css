@@ -4595,6 +4595,7 @@ button.ds-row {
   order: 0;
 }
 .ds-f--score::after,
+.ds-f--state::after,
 .ds-f--demography::after {
   content: '';
   position: absolute;

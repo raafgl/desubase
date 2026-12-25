@@ -1,16 +1,17 @@
 import { liveQuery } from 'dexie';
 import { useEffect, useMemo, useState } from 'react';
+import { editsBetween, withEdits } from '../lib/pending';
 import { plain, splitAuthors } from '../lib/text';
-import type { Manga, PendingManga, PendingSeries, Progress } from '../types';
+import type { Manga, OwnSeries, PendingManga, PendingSeries, Progress } from '../types';
 import { announceLocalChange } from './collection';
-import { storeCover } from './covers';
+import { prepareCovers, storeCover } from './covers';
 import { db, type PendingMark } from './db';
 
 /**
  * Series still to read and series being read. They live apart from the
- * collection: two lists that only change when new ones are published, and a few
- * marks with what was decided about each series. Refreshing the lists never
- * loses the marks.
+ * collection: two lists that only change when new ones are published, what was
+ * added or corrected here, and a few marks with what was decided about each
+ * series. Refreshing the lists never loses the rest.
  */
 
 /** Dressed as a series of the collection, so that grid, list, detail and search can show it. */
@@ -22,7 +23,7 @@ const toManga = (series: PendingSeries): PendingManga => ({
   volumes: series.volumes,
   readingYear: 0,
   score: 0,
-  coverImage: '',
+  coverImage: series.coverImage ?? '',
   demography: series.demography,
   publisher: series.publisher,
   publicationYear: series.year,
@@ -94,25 +95,39 @@ function progressOf({ chapter }: PendingSeries, seen: string | undefined): Progr
 }
 
 export function usePending(mangas: Manga[]): PendingState {
-  const [catalogue, setCatalogue] = useState<CatalogueEntry[]>([]);
-  const [readingList, setReadingList] = useState<CatalogueEntry[]>([]);
+  const [catalogue, setCatalogue] = useState<PendingSeries[]>([]);
+  const [readingList, setReadingList] = useState<PendingSeries[]>([]);
+  const [own, setOwn] = useState<OwnSeries[]>([]);
   const [marks, setMarks] = useState<PendingMark[]>([]);
 
   useEffect(() => {
     const fail = (error: unknown) => console.error('[desubase] The pending series could not be read', error);
     const subscriptions = [
       liveQuery(() => db.pending.toArray()).subscribe({
-        next: (series) => setCatalogue(series.map(toEntry)),
+        next: setCatalogue,
         error: fail,
       }),
       liveQuery(() => db.reading.toArray()).subscribe({
-        next: (series) => setReadingList(series.map(toEntry)),
+        next: setReadingList,
         error: fail,
       }),
+      liveQuery(async () => {
+        const series = await db.own.toArray();
+        await prepareCovers(series.map(({ coverImage = '' }) => ({ coverImage })));
+        return series;
+      }).subscribe({ next: setOwn, error: fail }),
       liveQuery(() => db.pendingMarks.toArray()).subscribe({ next: setMarks, error: fail }),
     ];
     return () => subscriptions.forEach((subscription) => subscription.unsubscribe());
   }, []);
+
+  const [catalogued, listedReading] = useMemo(() => {
+    const ownOf = new Map(own.map((series) => [series.id, series]));
+    const complete = (series: PendingSeries) => toEntry(withEdits(series, ownOf.get(series.id)));
+    const known = new Set(catalogue.map(({ id }) => id));
+    const added = own.flatMap(({ id, base }) => (base && !known.has(id) ? [{ ...base, id }] : []));
+    return [[...catalogue, ...added].map(complete), readingList.map(complete)];
+  }, [catalogue, readingList, own]);
 
   return useMemo(() => {
     const markOf = new Map(marks.map((mark) => [mark.id, mark]));
@@ -121,7 +136,11 @@ export function usePending(mangas: Manga[]): PendingState {
     // Deleting the series from the collection brings it back to the shelf.
     const isDone = (entry: CatalogueEntry) => {
       const mark = markOf.get(entry.manga.id);
-      return (mark?.state === 'read' && inCollection.has(mark.series ?? '')) || isRead(entry);
+      return (
+        (mark?.state === 'read' && inCollection.has(mark.series ?? '')) ||
+        // One added here on purpose may well be to read it again.
+        (!own.some(({ id, base }) => base && id === entry.manga.id) && isRead(entry))
+      );
     };
     const pending: PendingManga[] = [];
     const dropped: PendingManga[] = [];
@@ -132,33 +151,40 @@ export function usePending(mangas: Manga[]): PendingState {
       reading.push({ ...manga, progress: progressOf(manga.pending, markOf.get(manga.id)?.chapter) });
       pages.add(manga.pending.url);
     };
-    const catalogued = new Set(catalogue.map((entry) => entry.manga.id));
+    const known = new Set(catalogued.map((entry) => entry.manga.id));
+    const catalogueUrls = new Set(catalogued.map((entry) => entry.manga.pending.url));
     const listed = new Set<string>();
-    for (const entry of readingList) {
-      const { id } = entry.manga;
+    for (const entry of listedReading) {
+      const { id, pending: series } = entry.manga;
+      const state = markOf.get(id)?.state;
+      if (isDone(entry)) continue;
       // One that came from the catalogue is only being read while its mark says so.
-      if (isDone(entry) || (catalogued.has(id) && markOf.get(id)?.state !== 'reading')) continue;
+      if (known.has(id) && state !== 'reading') continue;
+      if (state === 'pending' || state === 'dropped') {
+        if (!series.url || !catalogueUrls.has(series.url)) (state === 'dropped' ? dropped : pending).push(entry.manga);
+        continue;
+      }
       addReading(entry);
       listed.add(id);
     }
     // Begun a moment ago: its chapters arrive with the next update.
-    for (const entry of catalogue) {
+    for (const entry of catalogued) {
       const { id, pending: series } = entry.manga;
       if (markOf.get(id)?.state !== 'reading' || listed.has(id) || isDone(entry)) continue;
       if (!series.url || !pages.has(series.url)) addReading(entry);
     }
-    for (const entry of catalogue) {
+    for (const entry of catalogued) {
       const { id, pending: series } = entry.manga;
       if (isDone(entry) || (series.url && pages.has(series.url))) continue;
       (markOf.get(id)?.state === 'dropped' ? dropped : pending).push(entry.manga);
     }
     return {
-      available: { pending: catalogue.length > 0, reading: readingList.length > 0 || reading.length > 0 },
+      available: { pending: catalogued.length > 0, reading: listedReading.length > 0 || reading.length > 0 },
       pending,
       dropped,
       reading,
     };
-  }, [catalogue, readingList, marks, mangas]);
+  }, [catalogued, listedReading, own, marks, mangas]);
 }
 
 /* ------------------------------------------------------------------ */
@@ -188,6 +214,39 @@ export const recoverPending = (id: string) => mark(id, 'pending');
 /** Everything out so far has been read. */
 export const markUpToDate = (series: PendingSeries[]) =>
   save(series.map(({ id, chapter }) => ({ id, state: 'reading' as const, chapter })));
+
+/** The facts of a series and its cover, as the form gives them. */
+export type PendingInput = Omit<PendingSeries, 'id'> & { coverImage: string };
+
+/** Keeps a series on a shelf. With an `id`, what changes in the one that is already known. */
+export async function savePending({ coverImage, ...facts }: PendingInput, shelf?: 'reading' | 'pending', id?: string) {
+  const target = id ?? `u${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+  await db.transaction('rw', db.own, db.pending, db.reading, async () => {
+    const previous = await db.own.get(target);
+    const listed = (await db.reading.get(target)) ?? (await db.pending.get(target));
+    const rev = Math.max(Date.now(), (previous?.rev ?? 0) + 1);
+    const cover = coverImage ? { coverImage } : { coverImage: previous?.coverImage };
+    // The key only holds for the file it was given for.
+    const coverKey = cover.coverImage === previous?.coverImage ? previous?.coverKey : undefined;
+    if (!listed && !previous?.base) {
+      await db.own.put({ id: target, rev, base: facts, ...cover, coverKey });
+      return;
+    }
+    const series = { ...previous?.base, ...listed, id: target } as PendingSeries;
+    const edits = editsBetween(series, facts);
+    await db.own.put({
+      id: target,
+      rev,
+      base: previous?.base,
+      edits,
+      volumesBefore: series.volumes,
+      ...cover,
+      coverKey,
+    });
+  });
+  if (shelf) await mark(target, shelf);
+  else announceLocalChange();
+}
 
 /* ------------------------------------------------------------------ */
 /* Covers                                                              */
@@ -272,6 +331,7 @@ export function usePendingCover(series: PendingSeries | undefined, wanted: boole
 
 /** Copies the cover to the collection's own ones. Empty when there is none or it cannot be reached. */
 export async function adoptCover(series: PendingSeries) {
+  if (series.coverImage) return series.coverImage;
   if (!series.cover) return '';
   try {
     return await storeCover(await fetchCover(series.id));

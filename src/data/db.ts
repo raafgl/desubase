@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import type { Manga, PendingSeries } from '../types';
+import type { Manga, OwnSeries, PendingSeries } from '../types';
 
 export interface CoverRecord {
   hash: string;
@@ -48,6 +48,7 @@ class CollectionDatabase extends Dexie {
   pending!: Table<PendingSeries, string>;
   reading!: Table<PendingSeries, string>;
   pendingMarks!: Table<PendingMark, string>;
+  own!: Table<OwnSeries, string>;
   pendingCovers!: Table<{ id: string; blob: Blob }, string>;
   meta!: Table<{ key: string; value: unknown }, string>;
 
@@ -62,6 +63,7 @@ class CollectionDatabase extends Dexie {
     this.version(4).stores({ covers: 'hash', tombstones: 'id', meta: 'key' });
     this.version(5).stores({ pending: 'id', pendingMarks: 'id', pendingCovers: 'id' });
     this.version(6).stores({ reading: 'id' });
+    this.version(7).stores({ own: 'id' });
   }
 }
 

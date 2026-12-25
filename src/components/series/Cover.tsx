@@ -66,5 +66,5 @@ function PendingCover({ series, ...props }: CoverProps & { series: PendingSeries
 /** The cover, or the title on the section's gradient when there is none to show. */
 export function Cover(props: CoverProps) {
   const series = pendingOf(props.manga);
-  return series ? <PendingCover {...props} series={series} /> : <CoverImage {...props} />;
+  return series && !series.coverImage ? <PendingCover {...props} series={series} /> : <CoverImage {...props} />;
 }

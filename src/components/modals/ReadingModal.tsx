@@ -1,7 +1,7 @@
 import { type Language, useTranslation } from '../../i18n';
+import { STATUS_NAMES } from '../../lib/pending';
 import type { PendingSeries, Progress } from '../../types';
 import { Icon } from '../ui/Icon';
-import { STATUS } from './PendingModal';
 import { Fact, SeriesSheet, type SeriesSheetProps, SheetNotes } from './SeriesSheet';
 
 interface ReadingModalProps extends SeriesSheetProps {
@@ -9,8 +9,8 @@ interface ReadingModalProps extends SeriesSheetProps {
   progress: Progress;
   onUpToDate: () => void;
   onFinish: () => void;
-  /** Only for a series that came from the ones still to read. */
-  onReturn?: () => void;
+  onReturn: () => void;
+  onEdit: () => void;
 }
 
 const LOCALES: Record<Language, string> = { es: 'es-ES', en: 'en-GB' };
@@ -21,7 +21,15 @@ const formatDay = (day: string, language: Language) =>
     year: 'numeric',
   });
 
-export function ReadingModal({ series, progress, onUpToDate, onFinish, onReturn, ...sheet }: ReadingModalProps) {
+export function ReadingModal({
+  series,
+  progress,
+  onUpToDate,
+  onFinish,
+  onReturn,
+  onEdit,
+  ...sheet
+}: ReadingModalProps) {
   const { t, language } = useTranslation();
   const { chapter, chapterDate, chapterUrl, romaji, url } = series;
   const { seen, fresh } = progress;
@@ -36,8 +44,8 @@ export function ReadingModal({ series, progress, onUpToDate, onFinish, onReturn,
           <Fact name={t('chapterDate')}>{chapterDate && formatDay(chapterDate, language)}</Fact>
           <Fact name={t('readUpTo')}>{seen}</Fact>
           <Fact name={t('volumes')}>{series.volumes ? String(series.volumes) : t('noVolumes')}</Fact>
-          <Fact name={t('statusInJapan')}>{t(STATUS[series.status])}</Fact>
-          <Fact name={t('publicationYear')}>{series.year}</Fact>
+          <Fact name={t('statusInJapan')}>{t(STATUS_NAMES[series.status])}</Fact>
+          <Fact name={t('publicationYear')}>{series.year || undefined}</Fact>
           <Fact name={t('demography')}>{series.demography}</Fact>
           <Fact name={t('publisher')}>{series.publisher}</Fact>
         </>
@@ -63,20 +71,19 @@ export function ReadingModal({ series, progress, onUpToDate, onFinish, onReturn,
           </a>
         </div>
       )}
-      {url && (
-        <div className="ds-detail__notes">
+      <div className="ds-detail__notes ds-detail__links">
+        <button type="button" onClick={onEdit} className="ds-link">
+          {t('editFacts')}
+        </button>
+        <button type="button" onClick={onReturn} className="ds-link">
+          {t('returnToPending')}
+        </button>
+        {url && (
           <a href={url} target="_blank" rel="noopener noreferrer" className="ds-link">
             {t('seeOnMangaUpdates')}
           </a>
-        </div>
-      )}
-      {onReturn && (
-        <div className="ds-detail__notes">
-          <button type="button" onClick={onReturn} className="ds-link">
-            {t('returnToPending')}
-          </button>
-        </div>
-      )}
+        )}
+      </div>
     </SeriesSheet>
   );
 }

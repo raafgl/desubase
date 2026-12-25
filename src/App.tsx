@@ -25,6 +25,7 @@ import {
   markRead,
   markUpToDate,
   recoverPending,
+  savePending,
   usePending,
 } from './data/pending';
 import { useSyncState } from './data/sync';
@@ -33,9 +34,19 @@ import { useSection } from './hooks/useSection';
 import { useSmoothScroll } from './hooks/useSmoothScroll';
 import { useTranslation } from './i18n';
 import { useAnyLayerOpen } from './lib/layers';
-import { formOfPending } from './lib/mangaForm';
+import {
+  emptyForm,
+  factsFound,
+  fillForm,
+  formOf,
+  formOfPending,
+  type FormValues,
+  mangaOf,
+  pendingInputOf,
+} from './lib/mangaForm';
 import { notify } from './lib/notices';
-import { isCatalogued, pendingOf } from './lib/pending';
+import { pendingOf } from './lib/pending';
+import { sameTitle } from './lib/text';
 import {
   buildSegments,
   DEFAULT_FILTER,
@@ -135,6 +146,8 @@ export function App() {
   const [searchMemory, setSearchMemory] = useState<SearchMemory>({ query: '', shown: 36 });
   const [searchCount, setSearchCount] = useState(0);
   const cancelAdd = useRef(() => {});
+  /** What the form of "Edit" started with. */
+  const editing = useRef<FormValues>(null);
 
   const layerOpen = useAnyLayerOpen();
   const scroll = useSmoothScroll(layerOpen);
@@ -234,11 +247,10 @@ export function App() {
     []
   );
 
+  const notRead = useMemo(() => [...reading, ...pending, ...dropped], [reading, pending, dropped]);
+  const everything = useMemo(() => [...mangas, ...notRead], [mangas, notRead]);
   const series = modal && 'id' in modal ? modal : null;
-  const byId = useMemo(
-    () => new Map<string, Manga>([...mangas, ...reading, ...pending, ...dropped].map((manga) => [manga.id, manga])),
-    [mangas, reading, pending, dropped]
-  );
+  const byId = useMemo(() => new Map<string, Manga>(everything.map((manga) => [manga.id, manga])), [everything]);
   const manga = series && byId.get(series.id);
   const siblings = useMemo(() => series?.list.filter((id) => byId.has(id)) ?? [], [series?.list, byId]);
   const position = series ? siblings.indexOf(series.id) : -1;
@@ -254,6 +266,53 @@ export function App() {
     (step: 1 | -1) => series && setModal({ ...series, id: siblings[position + step] ?? series.id }),
     [series, siblings, position]
   );
+
+  /** The one on another shelf that this one is: the link leads to it, or they share title. */
+  const sameSeries = (values: FormValues) => {
+    const { url } = factsFound(values);
+    return notRead.find((other) =>
+      url ? pendingOf(other)?.url === url : sameTitle(other.title, values.title) && other.authors === values.authors
+    )?.id;
+  };
+  const add = async (values: FormValues) => {
+    const { shelf: target } = values;
+    if (target === 'read') return save(mangaOf(values), values.pendingId || sameSeries(values));
+    try {
+      await savePending(pendingInputOf(values), target, sameSeries(values));
+      const name = values.title.trim();
+      notify(t('noticeAdded', { shelf: t(target === 'reading' ? 'shelfReading' : 'shelfPending'), name }));
+      setShelf(target);
+      setPage(1);
+      return true;
+    } catch (error) {
+      console.error('[desubase] Saving failed', error);
+      notify(t('noticeSaveError'), 'error');
+      return false;
+    }
+  };
+  /** The cover has to be ready before the form opens, to know later whether it was changed. */
+  const openEdit = async (target: PendingManga) => {
+    const { progress, pending: facts } = target;
+    const coverImage = await adoptCover(facts);
+    editing.current = fillForm({ ...emptyForm(), shelf: progress ? 'reading' : 'pending' }, facts, coverImage);
+    setModal((current) => (current && 'id' in current ? { ...current, name: 'edit', fromDetail: true } : current));
+  };
+  const saveEdit = async (values: FormValues) => {
+    if (!manga) return false;
+    if (values.shelf === 'read') return save({ ...mangaOf(values), id: manga.id });
+    const input = pendingInputOf(values);
+    // The catalogue keeps giving its cover while it is not replaced.
+    const isNew = values.coverImage !== editing.current?.coverImage;
+    try {
+      await savePending({ ...input, coverImage: isNew ? values.coverImage : '' }, undefined, manga.id);
+      notify(t('noticeSaved', { name: input.title }));
+      return true;
+    } catch (error) {
+      console.error('[desubase] Saving failed', error);
+      notify(t('noticeSaveError'), 'error');
+      return false;
+    }
+  };
 
   const save = async (input: MangaInput, pendingId = '') => {
     try {
@@ -423,7 +482,18 @@ export function App() {
       );
     }
     if (view === 'add') {
-      return <AddView key="add" mangas={mangas} onSave={save} onLeave={() => go('database')} cancelRef={cancelAdd} />;
+      return (
+        <AddView
+          key="add"
+          mangas={everything}
+          shelf={shelf}
+          canChoose={sync.place !== 'claude'}
+          canLookUp={sync.place === 'github'}
+          onSave={add}
+          onLeave={() => go('database')}
+          cancelRef={cancelAdd}
+        />
+      );
     }
     if (isWaiting) {
       return (
@@ -494,6 +564,17 @@ export function App() {
         onAuthor: showAuthor,
         onClose: closeModal,
       };
+      if (modal.name === 'edit' && editing.current) {
+        return (
+          <EditModal
+            id={manga.id}
+            initial={editing.current}
+            mangas={everything}
+            onSave={saveEdit}
+            onClose={backToDetail}
+          />
+        );
+      }
       const unread = pendingOf(manga) && (manga as PendingManga);
       if (unread && modal.name === 'replaceDraft') {
         return (
@@ -517,7 +598,8 @@ export function App() {
             progress={unread.progress}
             onUpToDate={() => void catchUp([unread], t('noticeUpToDate', { name: unread.title }))}
             onFinish={() => askToRead(unread)}
-            onReturn={isCatalogued(unread.id) ? () => decide(unread, recoverPending, 'noticeRecovered') : undefined}
+            onReturn={() => decide(unread, recoverPending, 'noticeRecovered')}
+            onEdit={() => void openEdit(unread)}
           />
         );
       }
@@ -531,6 +613,7 @@ export function App() {
             onRead={() => askToRead(unread)}
             onDrop={() => decide(unread, dropPending, 'noticeDropped')}
             onRecover={() => decide(unread, recoverPending, 'noticeRecovered')}
+            onEdit={() => void openEdit(unread)}
           />
         );
       }
@@ -539,14 +622,15 @@ export function App() {
           return (
             <DetailModal
               {...sheet}
-              onEdit={() => setModal({ ...modal, name: 'edit', fromDetail: true })}
+              onEdit={() => {
+                editing.current = formOf(manga);
+                setModal({ ...modal, name: 'edit', fromDetail: true });
+              }}
               onDelete={() => setModal({ ...modal, name: 'delete', fromDetail: true })}
               onPublisher={showPublisher}
               onYear={(year) => showFiltered({ minYear: year, maxYear: year })}
             />
           );
-        case 'edit':
-          return <EditModal manga={manga} mangas={mangas} onSave={save} onClose={backToDetail} />;
         case 'delete':
           return <DeleteModal manga={manga} onConfirm={() => remove(manga)} onCancel={backToDetail} />;
       }

@@ -4,8 +4,10 @@ import { moveWithArrows } from '../ui/Menu';
 
 interface ShelvesProps {
   shelf: Shelf;
+  /** What choosing one is for. */
+  label?: string;
   /** Series in each one. The ones that are absent are not offered. */
-  counts: Partial<Record<Shelf, number>>;
+  counts?: Partial<Record<Shelf, number>>;
   onPick: (shelf: Shelf) => void;
 }
 
@@ -15,12 +17,12 @@ const SHELVES = [
   { id: 'pending', name: 'shelfPending' },
 ] as const;
 
-/** The parts of the database, from edge to edge. The one on screen is filled. */
-export function Shelves({ shelf, counts, onPick }: ShelvesProps) {
+/** The parts of the database, from edge to edge. The chosen one is filled. */
+export function Shelves({ shelf, label, counts, onPick }: ShelvesProps) {
   const { t } = useTranslation();
   return (
-    <div role="radiogroup" aria-label={t('shelves')} className="ds-shelves" onKeyDown={moveWithArrows}>
-      {SHELVES.filter(({ id }) => counts[id] !== undefined).map(({ id, name }) => (
+    <div role="radiogroup" aria-label={label ?? t('shelves')} className="ds-shelves" onKeyDown={moveWithArrows}>
+      {SHELVES.filter(({ id }) => !counts || counts[id] !== undefined).map(({ id, name }) => (
         <button
           key={id}
           type="button"
@@ -30,7 +32,7 @@ export function Shelves({ shelf, counts, onPick }: ShelvesProps) {
           onClick={() => id !== shelf && onPick(id)}
           className="ds-opt ui-hover"
         >
-          {t(name)} <b>{counts[id]}</b>
+          {t(name)} {counts && <b>{counts[id]}</b>}
         </button>
       ))}
     </div>
