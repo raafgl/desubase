@@ -29,9 +29,15 @@ const CONFIG_KEY = 'desubase-github';
 const FILE = 'collection.json';
 const PENDING = 'pending';
 const LISTS: Record<ListName, string> = { pending: 'catalog.json', reading: 'reading.json' };
+const CHECKED = 'checked.json';
 const POLL_MS = 60_000;
 const LOOKUP_POLL_MS = 3_000;
 const LOOKUP_LIMIT_MS = 5 * 60_000;
+/**
+ * When there may be new chapters, in minutes of the UTC day. MANGA Plus publishes at 15:00 (midnight in
+ * Japan) and they are listed within 20 minutes; the second time is for the ones that come late.
+ */
+const CHAPTER_TIMES = [15 * 60 + 20, 17 * 60];
 /** GitHub allows about 80 new files a minute. */
 const UPLOAD_GAP_MS = 800;
 
@@ -57,6 +63,13 @@ function toBase64(bytes: Uint8Array) {
   let binary = '';
   for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(binary);
+}
+
+/** The last of those times that has gone by. */
+function lastChapterTime(now = Date.now()) {
+  const midnight = new Date(now).setUTCHours(0, 0, 0, 0);
+  const today = CHAPTER_TIMES.map((minutes) => midnight + minutes * 60_000);
+  return [...today.map((time) => time - 86_400_000), ...today].filter((time) => time <= now).at(-1)!;
 }
 
 const extension = (blob: Blob) => blob.type.split('/')[1]?.replace('jpeg', 'jpg') || 'jpg';
@@ -191,9 +204,28 @@ export function openGithubStore({ owner, repo, token }: GithubConfig): RemoteSto
   const marks = sharedFile<PendingMark>('marks.json');
   const own = sharedFile<OwnSeries>('own.json');
 
+  let checked: { sha?: string; at: number } = { at: 0 };
+  /**
+   * Asks the repository to look for new chapters, once after each of the times. Its own schedule can run
+   * hours late. With several devices, GitHub only takes the file from the first one.
+   */
+  async function askForChapters() {
+    const due = lastChapterTime();
+    const sha = folder.get(CHECKED);
+    if (checked.at >= due || !folder.has(LISTS.reading)) return;
+    if (sha && sha !== checked.sha) checked = { sha, at: Date.parse((await readFile<{ at: string }>(sha)).at) || 0 };
+    if (checked.at >= due) return;
+    // Whatever the answer, not again until the next time.
+    checked = { sha, at: Date.now() };
+    const content = toBase64(new TextEncoder().encode(JSON.stringify({ at: new Date().toISOString() })));
+    await post(`/contents/${PENDING}/${CHECKED}`, { message: 'Look for new chapters', content, sha }, 'PUT');
+  }
+
   const pending: PendingStore = {
     async pull(known) {
       await readFolder();
+      // The series sync all the same without it.
+      await askForChapters().catch((error) => console.warn('[desubase] Could not ask for new chapters', error));
       const lists: Awaited<ReturnType<PendingStore['pull']>>['lists'] = {};
       for (const name of Object.keys(LISTS) as ListName[]) {
         const version = folder.get(LISTS[name]);
