@@ -1,8 +1,9 @@
+import type { Table } from 'dexie';
 import { useSyncExternalStore } from 'react';
-import type { Manga } from '../types';
+import type { Manga, OwnSeries } from '../types';
 import { onLocalChange, revOf } from './collection';
 import { coverHash, hashBlob, storeCover } from './covers';
-import { db, getMeta, type PendingMark, setMeta } from './db';
+import { db, getMeta, setMeta } from './db';
 import { setCoverSource } from './pending';
 import { inParallel, openClaudeStore } from './remote/claude';
 import {
@@ -14,6 +15,7 @@ import {
 } from './remote/github';
 import {
   type ListName,
+  LookupError,
   type PendingStore,
   RemoteError,
   type RemoteDoc,
@@ -131,11 +133,11 @@ async function send(store: RemoteStore, docs: RemoteDoc[]) {
 }
 let storeIsFull = false;
 
-async function fetchCovers(store: RemoteStore, docs: RemoteDoc[]) {
+async function fetchCovers(store: RemoteStore, docs: { coverImage?: string; coverKey?: string }[]) {
   const have = new Set((await db.covers.toCollection().primaryKeys()) as string[]);
   const wanted = new Map<string, string>();
   for (const doc of docs) {
-    const hash = coverHash(doc.manga?.coverImage);
+    const hash = coverHash(doc.coverImage);
     if (hash && doc.coverKey && !have.has(hash)) wanted.set(hash, doc.coverKey);
   }
   let done = 0;
@@ -152,9 +154,28 @@ async function fetchCovers(store: RemoteStore, docs: RemoteDoc[]) {
 
 const LIST_KEYS: Record<ListName, string> = { pending: 'pending:catalogue', reading: 'pending:reading' };
 
-/** The lists only come down. The marks go both ways, the newest one winning. */
-async function syncPending(store: PendingStore) {
-  const { marks, lists } = await store.pull({
+/** Brings what is newer there and returns what is newer here. */
+async function mergeNewest<T extends { id: string; rev: number }>(table: Table<T, string>, docs: T[]) {
+  const remote = new Map(docs.map((doc) => [doc.id, doc]));
+  return db.transaction('rw', table, async () => {
+    const local = new Map((await table.toArray()).map((doc) => [doc.id, doc]));
+    await table.bulkPut(docs.filter((doc) => doc.rev > (local.get(doc.id)?.rev ?? 0)));
+    return [...local.values()].filter((doc) => doc.rev > (remote.get(doc.id)?.rev ?? 0));
+  });
+}
+
+/** Uploads the covers these series still have only here, and says where each one is. */
+async function withCoverKeys(store: RemoteStore, series: OwnSeries[]) {
+  const hashes = series.filter((own) => !own.coverKey).map((own) => coverHash(own.coverImage));
+  const covers = (await db.covers.bulkGet(hashes.filter((hash): hash is string => !!hash))).filter((cover) => !!cover);
+  if (!covers.length) return series;
+  const keys = await store.uploadCovers(covers);
+  return series.map((own) => ({ ...own, coverKey: own.coverKey ?? keys.get(coverHash(own.coverImage) ?? '') }));
+}
+
+/** The lists only come down. The rest goes both ways, the newest one winning. */
+async function syncPending(remote: RemoteStore, store: PendingStore) {
+  const { marks, own, lists } = await store.pull({
     pending: await getMeta<string>(LIST_KEYS.pending),
     reading: await getMeta<string>(LIST_KEYS.reading),
   });
@@ -167,14 +188,12 @@ async function syncPending(store: PendingStore) {
       await setMeta(LIST_KEYS[name], version);
     });
   }
-  const remote = new Map(marks.map((mark) => [mark.id, mark]));
-  const changed: PendingMark[] = [];
-  await db.transaction('rw', db.pendingMarks, async () => {
-    const local = new Map((await db.pendingMarks.toArray()).map((mark) => [mark.id, mark]));
-    await db.pendingMarks.bulkPut(marks.filter((mark) => mark.rev > (local.get(mark.id)?.rev ?? 0)));
-    for (const mark of local.values()) if (mark.rev > (remote.get(mark.id)?.rev ?? 0)) changed.push(mark);
-  });
-  if (changed.length) await store.push(changed);
+  const changes = {
+    marks: await mergeNewest(db.pendingMarks, marks),
+    own: await withCoverKeys(remote, await mergeNewest(db.own, own)),
+  };
+  if (changes.marks.length || changes.own.length) await store.push(changes);
+  await fetchCovers(remote, own);
 }
 
 /** With the app open in two tabs, only one of them talks to the store at a time. */
@@ -208,8 +227,11 @@ async function round(current: RemoteStore) {
       await merge(docs);
       announceMerge(docs.length);
       await send(current, docs);
-      if (current.pending) await syncPending(current.pending);
-      await fetchCovers(current, docs);
+      if (current.pending) await syncPending(current, current.pending);
+      await fetchCovers(
+        current,
+        docs.map(({ manga, coverKey }) => ({ coverImage: manga?.coverImage, coverKey }))
+      );
     });
     failures = 0;
     update(
@@ -247,6 +269,12 @@ export function syncNow(): Promise<void> {
     running = null;
   });
   return running;
+}
+
+/** Everything about the series of a link, asked where this device syncs. */
+export async function lookUpLink(url: string) {
+  if (!store?.lookUp) throw new LookupError('failed');
+  return store.lookUp(url);
 }
 
 function schedule(delay: number) {

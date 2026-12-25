@@ -12,6 +12,8 @@ interface NameInputProps {
   placeholder: string;
   invalid: boolean;
   describedBy?: string;
+  /** What the names are of, for the list. */
+  label?: string;
 }
 
 /** One name, saved or new. */
@@ -56,7 +58,16 @@ export function PublisherInput({ id, value, onChange, options, placeholder, inva
 const hasSeveral = (text: string) => /[,;&]|\s(?:y|e|and)\s/i.test(text);
 
 /** Any number of names. Each one is kept apart, so it can be found under its own name. */
-export function AuthorsInput({ id, value, onChange, options, placeholder, invalid, describedBy }: NameInputProps) {
+export function AuthorsInput({
+  id,
+  value,
+  onChange,
+  options,
+  placeholder,
+  invalid,
+  describedBy,
+  label,
+}: NameInputProps) {
   const { t } = useTranslation();
   const container = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -150,7 +161,7 @@ export function AuthorsInput({ id, value, onChange, options, placeholder, invali
       >
         <Icon name="chevron-down" className={`ds-chev ${list.open ? 'rotate-180' : ''}`} />
       </button>
-      <SuggestionList state={list} label={t('authors')} />
+      <SuggestionList state={list} label={label ?? t('authors')} />
     </div>
   );
 }

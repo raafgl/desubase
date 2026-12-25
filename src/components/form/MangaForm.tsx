@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import { type StringKey, useTranslation } from '../../i18n';
 import { type FieldName, LAST_YEAR } from '../../lib/mangaForm';
+import { GENRES, genreCalled, genreName, pendingOf, STATUS_NAMES } from '../../lib/pending';
 import { sameTitle, splitAuthors, uniqueSorted } from '../../lib/text';
-import { DEMOGRAPHIES, type Manga } from '../../types';
+import { DEMOGRAPHIES, type Manga, type PendingSeries } from '../../types';
 import { Icon } from '../ui/Icon';
 import { CoverField } from './CoverField';
 import { AuthorsInput, PublisherInput } from './NameInputs';
@@ -16,6 +17,8 @@ interface FieldProps {
   error?: StringKey;
   children: ReactNode;
 }
+
+const STATUSES: PendingSeries['status'][] = ['ongoing', 'finished', 'hiatus', 'cancelled'];
 
 const errorId = (name: FieldName) => `${fieldId(name)}-error`;
 
@@ -44,12 +47,15 @@ interface MangaFormProps {
   mangas: Manga[];
   /** The series being edited, which is not a duplicate of itself. */
   editingId?: string;
+  /** Goes before the fields. */
+  children?: ReactNode;
 }
 
 /** The form of "Add" and of "Edit". */
-export function MangaForm({ id, form, onSubmit, mangas, editingId }: MangaFormProps) {
-  const { t } = useTranslation();
+export function MangaForm({ id, form, onSubmit, mangas, editingId, children }: MangaFormProps) {
+  const { t, language } = useTranslation();
   const { values, errors, set } = form;
+  const isRead = values.shelf === 'read';
   const publishers = uniqueSorted(mangas.map((manga) => manga.publisher));
   const authors = uniqueSorted(mangas.flatMap((manga) => splitAuthors(manga.authors)));
   const duplicate =
@@ -85,6 +91,7 @@ export function MangaForm({ id, form, onSubmit, mangas, editingId }: MangaFormPr
       <div className="ds-form">
         <CoverField value={values.coverImage} onChange={(coverImage) => set('coverImage', coverImage)} />
         <div className="ds-form__grid">
+          {children}
           <Field name="title" label={t('title')} className="title" error={errors.title}>
             <input
               type="text"
@@ -95,8 +102,10 @@ export function MangaForm({ id, form, onSubmit, mangas, editingId }: MangaFormPr
             />
             {duplicate && (
               <p role="status" className="ds-hint">
-                {t('duplicate', {
-                  name: [duplicate.title, duplicate.authors, duplicate.readingYear].filter(Boolean).join(' · '),
+                {t(pendingOf(duplicate) ? 'duplicatePending' : 'duplicate', {
+                  name: [duplicate.title, duplicate.authors, duplicate.readingYear || duplicate.publicationYear]
+                    .filter(Boolean)
+                    .join(' · '),
                 })}
               </p>
             )}
@@ -104,10 +113,16 @@ export function MangaForm({ id, form, onSubmit, mangas, editingId }: MangaFormPr
           <Field name="authors" label={t('authors')} className="authors" error={errors.authors}>
             <AuthorsInput {...nameProps('authors')} options={authors} placeholder={t('exampleAuthor')} />
           </Field>
-          <Field name="publisher" label={t('publisher')} className="publisher" error={errors.publisher}>
+          <Field
+            name="publisher"
+            label={t('publisher')}
+            className="publisher"
+            required={isRead}
+            error={errors.publisher}
+          >
             <PublisherInput {...nameProps('publisher')} options={publishers} placeholder={t('examplePublisher')} />
           </Field>
-          <Field name="volumes" label={t('volumes')} className="volumes" error={errors.volumes}>
+          <Field name="volumes" label={t('volumes')} className="volumes" required={isRead} error={errors.volumes}>
             <input
               type="text"
               inputMode="numeric"
@@ -117,20 +132,43 @@ export function MangaForm({ id, form, onSubmit, mangas, editingId }: MangaFormPr
               autoComplete="off"
             />
           </Field>
-          <Field name="score" label={t('score')} className="score" error={errors.score}>
-            <select {...props('score')} onChange={(event) => set('score', event.target.value)}>
-              <option value="" disabled>
-                {t('chooseScore')}
-              </option>
-              {Array.from({ length: 11 }, (_, i) => (
-                <option key={i}>{10 - i}</option>
-              ))}
-            </select>
-          </Field>
-          <Field name="demography" label={t('demography')} className="demography" error={errors.demography}>
+          {!isRead && (
+            <Field name="status" label={t('statusInJapan')} className="state" required={false}>
+              <select
+                id={fieldId('status')}
+                value={values.status}
+                onChange={(event) => set('status', event.target.value)}
+              >
+                {STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {t(STATUS_NAMES[status])}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+          {isRead && (
+            <Field name="score" label={t('score')} className="score" error={errors.score}>
+              <select {...props('score')} onChange={(event) => set('score', event.target.value)}>
+                <option value="" disabled>
+                  {t('chooseScore')}
+                </option>
+                {Array.from({ length: 11 }, (_, i) => (
+                  <option key={i}>{10 - i}</option>
+                ))}
+              </select>
+            </Field>
+          )}
+          <Field
+            name="demography"
+            label={t('demography')}
+            className="demography"
+            required={isRead}
+            error={errors.demography}
+          >
             <select {...props('demography')} onChange={(event) => set('demography', event.target.value)}>
-              <option value="" disabled>
-                {t('chooseDemography')}
+              <option value="" disabled={isRead}>
+                {isRead ? t('chooseDemography') : '—'}
               </option>
               {/* An imported series may have one that is not in the usual list. */}
               {[...new Set([...DEMOGRAPHIES, values.demography].filter(Boolean))].map((name) => (
@@ -138,38 +176,98 @@ export function MangaForm({ id, form, onSubmit, mangas, editingId }: MangaFormPr
               ))}
             </select>
           </Field>
-          <Field name="readingYear" label={t('readingYear')} className="year" error={errors.readingYear}>
-            <div className="ds-year">
-              <input
-                type="text"
-                inputMode="numeric"
-                {...props('readingYear')}
-                onChange={(event) => set('readingYear', digits(event.target.value, 4))}
-                placeholder={String(new Date().getFullYear())}
-                autoComplete="off"
-              />
-              <button
-                type="button"
-                onClick={() => stepYear(-1)}
-                className="ds-step ui-hover"
-                aria-label={t('previousYear')}
+          {isRead ? (
+            <>
+              <Field name="readingYear" label={t('readingYear')} className="year" error={errors.readingYear}>
+                <div className="ds-year">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    {...props('readingYear')}
+                    onChange={(event) => set('readingYear', digits(event.target.value, 4))}
+                    placeholder={String(new Date().getFullYear())}
+                    autoComplete="off"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => stepYear(-1)}
+                    className="ds-step ui-hover"
+                    aria-label={t('previousYear')}
+                  >
+                    <Icon name="minus" size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => stepYear(1)}
+                    className="ds-step ui-hover"
+                    aria-label={t('nextYear')}
+                  >
+                    <Icon name="plus" size={16} />
+                  </button>
+                </div>
+              </Field>
+              <Field name="notes" label={t('notes')} className="notes" required={false}>
+                <textarea
+                  id={fieldId('notes')}
+                  rows={4}
+                  value={values.notes}
+                  onChange={(event) => set('notes', event.target.value)}
+                  placeholder={t('exampleNotes')}
+                />
+              </Field>
+            </>
+          ) : (
+            <>
+              <Field
+                name="publicationYear"
+                label={t('publicationYear')}
+                className="began"
+                required={false}
+                error={errors.publicationYear}
               >
-                <Icon name="minus" size={16} />
-              </button>
-              <button type="button" onClick={() => stepYear(1)} className="ds-step ui-hover" aria-label={t('nextYear')}>
-                <Icon name="plus" size={16} />
-              </button>
-            </div>
-          </Field>
-          <Field name="notes" label={t('notes')} className="notes" required={false}>
-            <textarea
-              id={fieldId('notes')}
-              rows={4}
-              value={values.notes}
-              onChange={(event) => set('notes', event.target.value)}
-              placeholder={t('exampleNotes')}
-            />
-          </Field>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  {...props('publicationYear')}
+                  aria-required={false}
+                  onChange={(event) => set('publicationYear', digits(event.target.value, 4))}
+                  placeholder="1994"
+                  autoComplete="off"
+                />
+              </Field>
+              {(['licenseEs', 'licenseEn'] as const).map((name) => (
+                <Field key={name} name={name} label={t(name)} className="license" required={false}>
+                  <input
+                    type="text"
+                    {...props(name)}
+                    aria-required={false}
+                    onChange={(event) => set(name, event.target.value)}
+                    placeholder={t('licenseNone')}
+                    autoComplete="off"
+                  />
+                </Field>
+              ))}
+              <Field name="genres" label={t('genres')} className="genres" required={false}>
+                <AuthorsInput
+                  {...nameProps('genres')}
+                  value={splitAuthors(values.genres)
+                    .map((genre) => genreName(genre, language))
+                    .join(', ')}
+                  onChange={(names) =>
+                    set(
+                      'genres',
+                      splitAuthors(names)
+                        .map((name) => genreCalled(name, language))
+                        .join(', ')
+                    )
+                  }
+                  options={GENRES.map((genre) => genreName(genre, language))}
+                  placeholder={t('exampleGenre')}
+                  label={t('genres')}
+                />
+              </Field>
+            </>
+          )}
         </div>
       </div>
     </form>

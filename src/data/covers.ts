@@ -170,6 +170,7 @@ export async function pruneCovers() {
   };
   await db.mangas.each((manga) => collect(manga.coverImage ?? ''));
   await db.backups.each((snapshot) => collect(snapshot.data));
+  await db.own.each((own) => collect(own.coverImage ?? ''));
   collect(JSON.stringify((await getMeta('draft')) ?? ''));
   const dayAgo = Date.now() - 86_400_000;
   const unused: string[] = [];

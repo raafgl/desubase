@@ -61,6 +61,10 @@ export interface PendingSeries {
   /** Has chapters in English on MangaDex. */
   mangadex?: boolean;
   cover?: boolean;
+  /** A cover of the collection's own ones, put by hand or found with its link. It goes before the catalogue's. */
+  coverImage?: string;
+  mangadexId?: string;
+  mangaupdatesId?: number;
 
   // Only in the ones being read, brought up to date every day.
   /** The last one out, on MANGA Plus when it is there. */
@@ -70,6 +74,32 @@ export interface PendingSeries {
   /** Only on MANGA Plus. */
   chapterUrl?: string;
 }
+/** What was added or corrected in the app about a series still to read or being read. The newest one wins when syncing. */
+export interface OwnSeries {
+  id: string;
+  rev: number;
+  /** The whole series, when it was added in the app and not taken from the lists. */
+  base?: Omit<PendingSeries, 'id'>;
+  /** The corrections. They go before what the lists say; an empty one removes the fact. */
+  edits?: { [K in EditableFact]?: PendingSeries[K] | null };
+  /** The volumes the lists gave when they were corrected. Once the lists change, they are right again. */
+  volumesBefore?: number;
+  coverImage?: string;
+  /** Where the store keeps the cover file, when it has it. */
+  coverKey?: string;
+}
+export type EditableFact =
+  | 'title'
+  | 'authors'
+  | 'volumes'
+  | 'year'
+  | 'status'
+  | 'demography'
+  | 'publisher'
+  | 'licenseEs'
+  | 'licenseEn'
+  | 'genres';
+
 /** How far someone is with a series being read. */
 export interface Progress {
   /** The last chapter read. Absent until it is marked for the first time. */

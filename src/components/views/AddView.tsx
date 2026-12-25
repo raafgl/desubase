@@ -1,13 +1,15 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
-import type { MangaInput } from '../../data/collection';
-import { clearDraft, keepDraft, readDraft } from '../../data/draft';
+import { clearDraft, hasDraft, keepDraft, readDraft } from '../../data/draft';
+import { forgetLookup, useLookup } from '../../data/lookup';
 import { useTranslation } from '../../i18n';
-import { emptyForm, sameForm } from '../../lib/mangaForm';
+import { emptyForm, fillForm, type FormValues, isBlank } from '../../lib/mangaForm';
 import { viewMotion } from '../../lib/motion';
-import type { Manga } from '../../types';
+import type { Manga, Shelf } from '../../types';
+import { LinkField } from '../form/LinkField';
 import { MangaForm } from '../form/MangaForm';
 import { useMangaForm } from '../form/useMangaForm';
+import { Shelves } from '../series/Shelves';
 import { ConfirmModal } from '../ui/Modal';
 import { SectionBand } from '../ui/SectionBand';
 
@@ -15,28 +17,43 @@ export const ADD_FORM_ID = 'add-series-form';
 
 interface AddViewProps {
   mangas: Manga[];
-  /** Resolves to false when it could not be saved. `pendingId` is the pending series it comes from, if any. */
-  onSave: (input: MangaInput, pendingId: string) => Promise<boolean>;
+  /** The shelf it goes to unless another one is chosen. */
+  shelf: Shelf;
+  /** Whether series that have not been read can be kept on this device. */
+  canChoose: boolean;
+  /** Whether links can be looked up on this device. */
+  canLookUp: boolean;
+  /** Resolves to false when it could not be saved. */
+  onSave: (values: FormValues) => Promise<boolean>;
   onLeave: () => void;
   /** Lets the floating bar cancel from outside. */
   cancelRef: { current: () => void };
 }
 
-export function AddView({ mangas, onSave, onLeave, cancelRef }: AddViewProps) {
+export function AddView({ mangas, shelf, canChoose, canLookUp, onSave, onLeave, cancelRef }: AddViewProps) {
   const { t } = useTranslation();
-  const form = useMangaForm(readDraft);
+  const form = useMangaForm(() => (hasDraft() ? readDraft() : { ...emptyForm(), shelf }));
   const [saving, setSaving] = useState(false);
   const [asking, setAsking] = useState(false);
 
+  const lookup = useLookup();
+  const { reset } = form;
+
   useEffect(() => keepDraft(form.values), [form.values]);
+  useEffect(() => {
+    if (lookup.status !== 'found') return;
+    reset((values) => fillForm(values, lookup.series, lookup.coverImage));
+    forgetLookup();
+  }, [lookup, reset]);
 
   const save = async () => {
     if (saving) return;
-    const input = form.submit();
-    if (!input) return;
+    const values = form.submit();
+    if (!values) return;
     setSaving(true);
-    if (await onSave(input, form.values.pendingId)) {
+    if (await onSave(values)) {
       clearDraft();
+      forgetLookup();
       onLeave();
     } else {
       setSaving(false);
@@ -45,13 +62,18 @@ export function AddView({ mangas, onSave, onLeave, cancelRef }: AddViewProps) {
   const discard = () => {
     form.reset(emptyForm());
     clearDraft();
+    forgetLookup();
     onLeave();
   };
-  const cancel = () => (sameForm(form.values, emptyForm()) ? onLeave() : setAsking(true));
+  const cancel = () => (isBlank(form.values) ? onLeave() : setAsking(true));
   cancelRef.current = cancel;
 
   return (
     <motion.div {...viewMotion} className="ds-view ds-view--add">
+      {/* One that is being moved to the collection already has where to go. */}
+      {canChoose && !form.values.pendingId && (
+        <Shelves shelf={form.values.shelf} onPick={(next) => form.set('shelf', next)} label={t('addTo')} />
+      )}
       <SectionBand
         label="01"
         spokenLabel={t('addSeries')}
@@ -67,7 +89,9 @@ export function AddView({ mangas, onSave, onLeave, cancelRef }: AddViewProps) {
           </div>
         }
       />
-      <MangaForm id={ADD_FORM_ID} form={form} onSubmit={save} mangas={mangas} />
+      <MangaForm id={ADD_FORM_ID} form={form} onSubmit={save} mangas={mangas}>
+        {canLookUp && !form.values.pendingId && <LinkField />}
+      </MangaForm>
       <AnimatePresence>
         {asking && (
           <ConfirmModal

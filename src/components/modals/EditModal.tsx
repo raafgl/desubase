@@ -1,8 +1,7 @@
 import { AnimatePresence } from 'motion/react';
 import { useState } from 'react';
-import type { MangaInput } from '../../data/collection';
 import { useTranslation } from '../../i18n';
-import { formOf, sameForm } from '../../lib/mangaForm';
+import { type FormValues, sameForm } from '../../lib/mangaForm';
 import type { Manga } from '../../types';
 import { MangaForm } from '../form/MangaForm';
 import { useMangaForm } from '../form/useMangaForm';
@@ -11,26 +10,27 @@ import { ConfirmModal, Modal } from '../ui/Modal';
 const FORM_ID = 'edit-series-form';
 
 interface EditModalProps {
-  manga: Manga;
+  id: string;
+  initial: FormValues;
+  /** Series it could be a repetition of. */
   mangas: Manga[];
   /** Resolves to false when it could not be saved. */
-  onSave: (input: MangaInput) => Promise<boolean>;
+  onSave: (values: FormValues) => Promise<boolean>;
   onClose: () => void;
 }
 
-export function EditModal({ manga, mangas, onSave, onClose }: EditModalProps) {
+export function EditModal({ id, initial, mangas, onSave, onClose }: EditModalProps) {
   const { t } = useTranslation();
-  const [initial] = useState(() => formOf(manga));
   const form = useMangaForm(() => initial);
   const [saving, setSaving] = useState(false);
   const [asking, setAsking] = useState(false);
 
   const save = async () => {
     if (saving) return;
-    const input = form.submit();
-    if (!input) return;
+    const values = form.submit();
+    if (!values) return;
     setSaving(true);
-    if (await onSave({ ...input, id: manga.id })) onClose();
+    if (await onSave(values)) onClose();
     else setSaving(false);
   };
   const cancel = () => (sameForm(form.values, initial) ? onClose() : setAsking(true));
@@ -54,7 +54,7 @@ export function EditModal({ manga, mangas, onSave, onClose }: EditModalProps) {
         }
       >
         <div className="ds-body" data-lenis-prevent>
-          <MangaForm id={FORM_ID} form={form} onSubmit={save} mangas={mangas} editingId={manga.id} />
+          <MangaForm id={FORM_ID} form={form} onSubmit={save} mangas={mangas} editingId={id} />
         </div>
       </Modal>
       <AnimatePresence>

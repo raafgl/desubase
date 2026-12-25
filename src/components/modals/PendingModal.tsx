@@ -1,15 +1,8 @@
-import { type StringKey, useTranslation } from '../../i18n';
-import { awardName, genreName } from '../../lib/pending';
+import { useTranslation } from '../../i18n';
+import { awardName, genreName, STATUS_NAMES } from '../../lib/pending';
 import type { PendingSeries } from '../../types';
 import { Icon } from '../ui/Icon';
 import { Fact, SeriesSheet, type SeriesSheetProps, SheetNotes } from './SeriesSheet';
-
-export const STATUS: Record<PendingSeries['status'], StringKey> = {
-  finished: 'statusFinished',
-  ongoing: 'statusOngoing',
-  hiatus: 'statusHiatus',
-  cancelled: 'statusCancelled',
-};
 
 interface PendingModalProps extends SeriesSheetProps {
   series: PendingSeries;
@@ -18,9 +11,19 @@ interface PendingModalProps extends SeriesSheetProps {
   onRead: () => void;
   onDrop: () => void;
   onRecover: () => void;
+  onEdit: () => void;
 }
 
-export function PendingModal({ series, dropped, onBegin, onRead, onDrop, onRecover, ...sheet }: PendingModalProps) {
+export function PendingModal({
+  series,
+  dropped,
+  onBegin,
+  onRead,
+  onDrop,
+  onRecover,
+  onEdit,
+  ...sheet
+}: PendingModalProps) {
   const { t, language } = useTranslation();
   const { title, titleEs, titleEn, romaji, genres, awards, url } = series;
   const otherTitles = [...new Set([titleEs, titleEn, romaji])].filter((name) => name && name !== title);
@@ -29,9 +32,9 @@ export function PendingModal({ series, dropped, onBegin, onRead, onDrop, onRecov
       {...sheet}
       cells={
         <>
-          <Fact name={t('volumes')}>{series.volumes}</Fact>
-          <Fact name={t('statusInJapan')}>{t(STATUS[series.status])}</Fact>
-          <Fact name={t('publicationYear')}>{series.year}</Fact>
+          <Fact name={t('volumes')}>{series.volumes || t('noVolumes')}</Fact>
+          <Fact name={t('statusInJapan')}>{t(STATUS_NAMES[series.status])}</Fact>
+          <Fact name={t('publicationYear')}>{series.year || undefined}</Fact>
           <Fact name={t('demography')}>{series.demography}</Fact>
           <Fact name={t('licenseEs')}>{series.licenseEs ?? t('licenseNone')}</Fact>
           <Fact name={t('licenseEn')}>{series.licenseEn ?? t('licenseNone')}</Fact>
@@ -65,13 +68,16 @@ export function PendingModal({ series, dropped, onBegin, onRead, onDrop, onRecov
       {awards && (
         <SheetNotes title={t('awards')}>{awards.map((award) => awardName(award, language)).join('\n')}</SheetNotes>
       )}
-      {url && (
-        <div className="ds-detail__notes">
+      <div className="ds-detail__notes ds-detail__links">
+        <button type="button" onClick={onEdit} className="ds-link">
+          {t('editFacts')}
+        </button>
+        {url && (
           <a href={url} target="_blank" rel="noopener noreferrer" className="ds-link">
             {t('seeOnMangaUpdates')}
           </a>
-        </div>
-      )}
+        )}
+      </div>
     </SeriesSheet>
   );
 }

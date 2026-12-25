@@ -1,4 +1,4 @@
-import { emptyForm, type FormValues, sameForm } from '../lib/mangaForm';
+import { emptyForm, type FormValues, isBlank } from '../lib/mangaForm';
 import { prepareCovers } from './covers';
 import { clearMeta, getMeta, setMeta } from './db';
 
@@ -18,7 +18,7 @@ export async function loadDraft() {
 
 export function keepDraft(values: FormValues) {
   clearTimeout(timer);
-  if (sameForm(values, emptyForm())) {
+  if (isBlank(values)) {
     if (draft) clearDraft();
     return;
   }

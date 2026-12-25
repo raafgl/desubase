@@ -1,4 +1,4 @@
-import type { Manga, PendingSeries } from '../../types';
+import type { Manga, OwnSeries, PendingSeries } from '../../types';
 import type { PendingMark } from '../db';
 
 /** What each sync store keeps for one series. */
@@ -19,10 +19,23 @@ export interface PendingStore {
   /** `lists` only has the ones that are not in the version already `known`. */
   pull(known: Partial<Record<ListName, string>>): Promise<{
     marks: PendingMark[];
+    own: OwnSeries[];
     lists: Partial<Record<ListName, { version: string; items: PendingSeries[] }>>;
   }>;
-  push(marks: PendingMark[]): Promise<void>;
+  push(changes: { marks: PendingMark[]; own: OwnSeries[] }): Promise<void>;
   downloadCover(id: string): Promise<Blob>;
+}
+
+export interface LookupResult {
+  series: Omit<PendingSeries, 'id'>;
+  cover?: Blob;
+}
+/** `missing`: the link leads to no series. `failed`: the sites did not answer. `slow`: nobody has answered yet. */
+export type LookupProblem = 'missing' | 'failed' | 'slow';
+export class LookupError extends Error {
+  constructor(readonly problem: LookupProblem) {
+    super(problem);
+  }
 }
 
 /** Reasons that need the person; anything else is retried later. */
@@ -45,6 +58,8 @@ export interface RemoteStore {
   downloadCover(hash: string, key: string): Promise<Blob>;
   /** Absent in the places that do not offer the pending series. */
   pending?: PendingStore;
+  /** Asks for everything about the series of a link. Throws a LookupError. Absent where nobody can answer. */
+  lookUp?(url: string): Promise<LookupResult>;
   /** Calls back when another device may have changed something. */
   subscribe(onChange: () => void): () => void;
 }

@@ -1,9 +1,17 @@
 import { useCallback, useState } from 'react';
-import type { MangaInput } from '../../data/collection';
 import { checkForm, type FieldName, type FormErrors, type FormValues } from '../../lib/mangaForm';
 
 /** In the order they appear, to take the person to the first one. */
-const ORDER: FieldName[] = ['title', 'authors', 'publisher', 'volumes', 'score', 'demography', 'readingYear'];
+const ORDER: FieldName[] = [
+  'title',
+  'authors',
+  'publisher',
+  'volumes',
+  'score',
+  'demography',
+  'readingYear',
+  'publicationYear',
+];
 
 export function useMangaForm(initial: () => FormValues) {
   const [values, setValues] = useState(initial);
@@ -14,8 +22,8 @@ export function useMangaForm(initial: () => FormValues) {
     setErrors(({ [name]: _solved, ...rest }) => rest);
   }, []);
 
-  /** The series ready to save, or null after pointing at the first thing to correct. */
-  const submit = (): Omit<MangaInput, 'id'> | null => {
+  /** The values ready to save, or null after pointing at the first thing to correct. */
+  const submit = (): FormValues | null => {
     const found = checkForm(values);
     setErrors(found);
     const first = ORDER.find((name) => found[name]);
@@ -23,17 +31,7 @@ export function useMangaForm(initial: () => FormValues) {
       document.getElementById(fieldId(first))?.focus();
       return null;
     }
-    return {
-      title: values.title.trim(),
-      authors: values.authors.trim(),
-      volumes: Number(values.volumes),
-      readingYear: Number(values.readingYear),
-      score: Number(values.score),
-      demography: values.demography,
-      publisher: values.publisher.trim(),
-      notes: values.notes.trim(),
-      coverImage: values.coverImage,
-    };
+    return values;
   };
 
   return { values, errors, set, submit, reset: setValues };

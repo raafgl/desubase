@@ -1,0 +1,65 @@
+import { type KeyboardEvent, useState } from 'react';
+import { isSeriesLink, startLookup, useLookup } from '../../data/lookup';
+import { type StringKey, useTranslation } from '../../i18n';
+
+const PROBLEMS = { missing: 'lookupMissing', failed: 'lookupFailed', slow: 'lookupSlow' } as const;
+
+/** A link to the series on another site, to fill in the whole form with it. */
+export function LinkField() {
+  const { t } = useTranslation();
+  const lookup = useLookup();
+  const [link, setLink] = useState(lookup.status === 'idle' ? '' : lookup.url);
+  const [isWrong, setWrong] = useState(false);
+  const busy = lookup.status === 'busy';
+
+  const start = (text: string) => {
+    if (busy) return;
+    if (isSeriesLink(text)) void startLookup(text);
+    else setWrong(true);
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== 'Enter') return;
+    // Enter would save the series.
+    event.preventDefault();
+    start(link);
+  };
+
+  let message: StringKey | null = null;
+  if (isWrong) message = 'lookupWrong';
+  else if (busy) message = 'lookupBusy';
+  else if (lookup.status === 'failed') message = PROBLEMS[lookup.problem];
+
+  return (
+    <div className="ds-f ds-f--link">
+      <label htmlFor="field-link">{t('lookupLabel')}</label>
+      <div className="ds-link-row">
+        <input
+          id="field-link"
+          type="url"
+          value={link}
+          readOnly={busy}
+          onChange={(event) => {
+            setLink(event.target.value);
+            setWrong(false);
+          }}
+          // A pasted link is a request already.
+          onPaste={(event) => {
+            const text = event.clipboardData.getData('text').trim();
+            if (busy || !isSeriesLink(text)) return;
+            event.preventDefault();
+            setLink(text);
+            setWrong(false);
+            void startLookup(text);
+          }}
+          onKeyDown={onKeyDown}
+          placeholder={t('lookupPlaceholder')}
+          autoComplete="off"
+        />
+        <button type="button" onClick={() => start(link)} disabled={busy || !link.trim()} className="ds-quiet ui-hover">
+          {t(busy ? 'lookingUp' : 'lookUp')}
+        </button>
+      </div>
+      <div role="status">{message && <p className="ds-hint">{t(message)}</p>}</div>
+    </div>
+  );
+}
