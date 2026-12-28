@@ -1401,3 +1401,8 @@ html[data-mode='dark'] .ds-shelves.is-stuck {
 .ds-chapter .ds-step {
   margin-block: -10px;
 }
+
+/* The names of the sites may not fit on a phone. */
+.ds-f--link input:placeholder-shown {
+  text-overflow: ellipsis;
+}

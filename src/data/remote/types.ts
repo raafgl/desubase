@@ -26,8 +26,15 @@ export interface PendingStore {
   downloadCover(id: string): Promise<Blob>;
 }
 
+/** What a post says of a series that has been read. It goes before what the sites say. */
+export interface ReadingNote {
+  title: string;
+  year: number;
+  notes: string;
+}
 export interface LookupResult {
   series: Omit<PendingSeries, 'id'>;
+  reading?: ReadingNote;
   cover?: Blob;
 }
 /** `missing`: the link leads to no series. `failed`: the sites did not answer. `slow`: nobody has answered yet. */

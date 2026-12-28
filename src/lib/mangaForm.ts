@@ -2,6 +2,7 @@ import type { StringKey } from '../i18n';
 import { splitAuthors } from './text';
 import type { MangaInput } from '../data/collection';
 import type { PendingInput } from '../data/pending';
+import type { ReadingNote } from '../data/remote/types';
 import type { Manga, PendingManga, PendingSeries, Shelf } from '../types';
 
 /** What the form holds while someone types: text, until it is checked. */
@@ -82,13 +83,14 @@ export const formOfPending = ({ pending }: PendingManga, coverImage: string): Fo
 
 type Facts = Omit<PendingSeries, 'id'>;
 
-/** Fills in what a link or the lists say, and leaves alone what only the reader can say. */
-export function fillForm(form: FormValues, facts: Facts, coverImage: string): FormValues {
+/** Fills in what a link or the lists say, and leaves alone what only the reader can say, unless it is a post of theirs. */
+export function fillForm(form: FormValues, facts: Facts, coverImage: string, reading?: ReadingNote): FormValues {
   const { title, titleEn, authors, volumes, year, status, demography, publisher, licenseEs, licenseEn, genres } = facts;
   const isRead = form.shelf === 'read';
   return {
     ...form,
-    title: isRead ? (titleEn ?? title) : title,
+    ...(isRead && reading && { readingYear: String(reading.year), notes: reading.notes || form.notes }),
+    title: isRead ? (reading?.title ?? titleEn ?? title) : title,
     authors,
     volumes: String(isRead ? volumes || 1 : volumes),
     demography: demography ?? '',

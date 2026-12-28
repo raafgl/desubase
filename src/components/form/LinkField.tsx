@@ -1,11 +1,15 @@
 import { type KeyboardEvent, useState } from 'react';
 import { isSeriesLink, startLookup, useLookup } from '../../data/lookup';
 import { type StringKey, useTranslation } from '../../i18n';
+import type { Shelf } from '../../types';
 
 const PROBLEMS = { missing: 'lookupMissing', failed: 'lookupFailed', slow: 'lookupSlow' } as const;
 
+/** Where the links of each shelf usually come from. Any of them works in all three. */
+const PLACES = { read: 'lookupRead', reading: 'lookupReading', pending: 'lookupPending' } as const;
+
 /** A link to the series on another site, to fill in the whole form with it. */
-export function LinkField() {
+export function LinkField({ shelf }: { shelf: Shelf }) {
   const { t } = useTranslation();
   const lookup = useLookup();
   const [link, setLink] = useState(lookup.status === 'idle' ? '' : lookup.url);
@@ -52,7 +56,7 @@ export function LinkField() {
             void startLookup(text);
           }}
           onKeyDown={onKeyDown}
-          placeholder={t('lookupPlaceholder')}
+          placeholder={t(PLACES[shelf])}
           autoComplete="off"
         />
         <button type="button" onClick={() => start(link)} disabled={busy || !link.trim()} className="ds-quiet ui-hover">

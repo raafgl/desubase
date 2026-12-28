@@ -42,7 +42,7 @@ export function AddView({ mangas, shelf, canChoose, canLookUp, onSave, onLeave, 
   useEffect(() => keepDraft(form.values), [form.values]);
   useEffect(() => {
     if (lookup.status !== 'found') return;
-    reset((values) => fillForm(values, lookup.series, lookup.coverImage));
+    reset((values) => fillForm(values, lookup.series, lookup.coverImage, lookup.reading));
     forgetLookup();
   }, [lookup, reset]);
 
@@ -90,7 +90,7 @@ export function AddView({ mangas, shelf, canChoose, canLookUp, onSave, onLeave, 
         }
       />
       <MangaForm id={ADD_FORM_ID} form={form} onSubmit={save} mangas={mangas}>
-        {canLookUp && !form.values.pendingId && <LinkField />}
+        {canLookUp && !form.values.pendingId && <LinkField shelf={form.values.shelf} />}
       </MangaForm>
       <AnimatePresence>
         {asking && (

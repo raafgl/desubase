@@ -57,6 +57,9 @@ const shaOf = (data: Buffer) => createHash('sha1').update(data).digest('hex');
 /** The part of GitHub that the app uses, in memory. */
 export class Store {
   files = new Map(Object.entries(FILES).map(([name, data]) => [name, Buffer.from(JSON.stringify(data))]));
+  /** What is answered when a link is pasted. */
+  found: object = { error: 'missing' };
+  asked: string[] = [];
   /** Answers everything with this code, as when the key has expired. */
   failWith = 0;
 
@@ -90,8 +93,13 @@ export class Store {
       if (sha !== (file && shaOf(file))) return reply(409, {});
       const saved = Buffer.from(content, 'base64');
       this.files.set(name, saved);
+      if (name.startsWith('lookups/ask/')) {
+        this.asked.push(JSON.parse(saved.toString()).url);
+        this.files.set(name.replace('ask', 'found'), Buffer.from(JSON.stringify(this.found)));
+      }
       return reply(200, { content: { sha: shaOf(saved) } });
     }
+    if (file && name.startsWith('lookups/')) return route.fulfill({ status: 200, headers: HEADERS, body: file });
     return file ? reply(200, { sha: shaOf(file) }) : reply(404, {});
   };
 
