@@ -1403,6 +1403,183 @@ html[data-mode='dark'] .ds-shelves.is-stuck {
 }
 
 /* The names of the sites may not fit on a phone. */
-.ds-f--link input:placeholder-shown {
+.ds-f input:placeholder-shown {
   text-overflow: ellipsis;
+}
+
+/* ---- finish ---- */
+.ds-badge,
+.ds-kpi dd {
+  white-space: nowrap;
+}
+.ds-badge {
+  flex: none;
+}
+/* Without this, the button that goes to the next series moves with every title. */
+.ds-modal--detail {
+  height: min(calc(100svh - 80px), 820px);
+}
+@media (max-width: 767px) {
+  .ds-modal--detail {
+    height: calc(100svh - 24px);
+  }
+}
+@media (min-width: 768px) {
+  .ds-modal--detail .ds-detail__cover {
+    aspect-ratio: auto;
+    height: 100%;
+    min-height: 0;
+  }
+}
+/* A figure that leads to its series. */
+.ds-stat {
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ds-stat:disabled {
+  cursor: default;
+}
+.ds-stat:focus-visible {
+  outline-offset: -4px;
+}
+.ds-cells > .ds-stat {
+  display: block;
+  /* One more, so that its line falls under the edge as in the other cells. */
+  width: calc(100% + 1px);
+}
+.ds-cells > .ds-stat.ds-cell2 {
+  display: flex;
+}
+.ds-dist > .ds-stat {
+  display: grid;
+  grid-template-columns: 24px 1fr 32px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  font: 400 13px/1.4 var(--font-mono);
+}
+@media (hover: hover) {
+  .ds-stat:hover:not(:disabled) .ds-bar i {
+    background: var(--accent);
+  }
+}
+/* Without a mouse there is no strip over the cover. */
+.series-card__more {
+  display: none;
+  margin-top: 6px;
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (hover: none) {
+  .series-card__more {
+    display: block;
+  }
+}
+/* A finger needs 44 px, though the text takes less. */
+@media (max-width: 1023px) {
+  .ds-link {
+    position: relative;
+  }
+  .ds-link::after {
+    position: absolute;
+    inset: 50% -4px auto;
+    height: 44px;
+    content: '';
+    transform: translateY(-50%);
+  }
+  .ds-detail dd:has(.ds-link) {
+    overflow: visible;
+    overflow-wrap: anywhere;
+  }
+  .ds-detail__links {
+    gap: 16px 24px;
+  }
+  .ds-range select,
+  .ds-f :is(input, select) {
+    min-height: 44px;
+  }
+  .ds-f {
+    gap: 0;
+  }
+}
+
+/* ---- "Add" on low screens: all its rows over the floating bar ---- */
+@media (min-width: 1280px) and (max-height: 980px) {
+  .ds-view--add .ds-form,
+  .ds-view--add .ds-shelves ~ form .ds-form {
+    --fh: calc(100svh - 72px - 72px - var(--band) - 112px);
+    --band: 137px;
+    grid-template-columns: clamp(220px, calc((var(--fh) - 116px) * 0.6667 + 56px), 500px) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    height: var(--fh);
+    min-height: 0;
+  }
+  .ds-view--add .ds-f {
+    gap: 4px;
+    min-height: 0;
+    padding: 10px 24px 8px;
+  }
+  .ds-view--add .ds-form__cover {
+    padding-block: 12px;
+  }
+  .ds-view--add .ds-f--title input {
+    font-size: 40px !important;
+  }
+  .ds-view--add .ds-f--notes textarea {
+    height: 0;
+    min-height: 48px;
+    overflow-y: auto;
+    field-sizing: fixed;
+  }
+}
+@media (min-width: 1280px) and (max-height: 820px) {
+  .ds-view--add .section-band {
+    --band-h: 88px;
+    --band-f: 156px;
+  }
+  .ds-view--add .ds-form,
+  .ds-view--add .ds-shelves ~ form .ds-form {
+    --band: 89px;
+  }
+}
+@media (min-width: 1280px) and (max-height: 820px) {
+  .ds-view--add .ds-f:not(.ds-f--title, .ds-f--link) :is(input, select),
+  .ds-view--add .ds-name {
+    font-size: 20px !important;
+  }
+  .ds-view--add .ds-f--title input {
+    font-size: 32px !important;
+  }
+  .ds-view--add .ds-f {
+    padding-block: 8px 6px;
+  }
+  .ds-view--add .ds-f--link button {
+    min-height: 32px;
+  }
+  .ds-view--add .ds-f:is(.ds-f--score, .ds-f--state, .ds-f--demography)::after {
+    bottom: 11px;
+  }
+  .ds-view--add .ds-form__grid:has(.ds-f--link):has(.ds-f--notes) {
+    grid-template-rows: repeat(4, auto) minmax(0, 1fr);
+  }
+}
+@media (min-width: 768px) and (max-width: 1279px) {
+  .ds-view--add .ds-f {
+    min-height: 88px;
+    padding-block: 12px;
+  }
+  .ds-view--add .ds-f--authors {
+    grid-column: span 7;
+    border-right: 1px solid var(--fg);
+  }
+  .ds-view--add .ds-f--publisher {
+    grid-column: span 5;
+  }
+}
+/* Outside the grid of fields, its twelve columns would open more beside the cover. */
+.ds-form > .ds-f--link {
+  grid-column: 1;
 }

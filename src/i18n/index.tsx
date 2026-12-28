@@ -53,5 +53,8 @@ export function useTranslation() {
 }
 
 /** "1 serie", "12 series". */
-export const countSeries = (t: Translate, n: number) => `${n} ${t(n === 1 ? 'seriesOne' : 'series')}`;
-export const countVolumes = (t: Translate, n: number) => `${n} ${t(n === 1 ? 'volumeOne' : 'volumeMany')}`;
+/** 1392 -> 1.392. Not for years. */
+export const withThousands = (t: Translate, n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, t('thousands'));
+export const countSeries = (t: Translate, n: number) => `${withThousands(t, n)} ${t(n === 1 ? 'seriesOne' : 'series')}`;
+export const countVolumes = (t: Translate, n: number) =>
+  `${withThousands(t, n)} ${t(n === 1 ? 'volumeOne' : 'volumeMany')}`;

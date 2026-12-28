@@ -1,7 +1,7 @@
 import { motion } from 'motion/react';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { coverSrc } from '../../data/covers';
-import { countSeries, useTranslation } from '../../i18n';
+import { countSeries, useTranslation, withThousands } from '../../i18n';
 import { viewMotion } from '../../lib/motion';
 import { buildSearchIndex, searchMangas } from '../../lib/text';
 import type { GridColumns, Manga, ViewMode } from '../../types';
@@ -148,7 +148,7 @@ export function SearchView({
             {/* Without a search there are only series read. */}
             {deferredQuery.trim() && (
               <h2 className="ds-lab ds-found">
-                {group.name} <b>{group.total}</b>
+                {group.name} <b>{withThousands(t, group.total)}</b>
               </h2>
             )}
             <div

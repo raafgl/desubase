@@ -49,7 +49,7 @@ import {
 } from './lib/mangaForm';
 import { notify } from './lib/notices';
 import { keepPlace, type Place, readPlace } from './lib/place';
-import { pendingOf } from './lib/pending';
+import { progressOf, pendingOf } from './lib/pending';
 import { sameTitle } from './lib/text';
 import {
   buildSegments,
@@ -323,6 +323,12 @@ export function App() {
     if (series && !manga) setModal(null);
   }, [series, manga]);
 
+  const shelfNameOf = (one: Manga) => {
+    if (!pendingOf(one)) return 'shelfRead';
+    if (progressOf(one)) return 'shelfReading';
+    return dropped.some(({ id }) => id === one.id) ? 'shelfDropped' : 'shelfPending';
+  };
+
   const closeModal = useCallback(() => setModal(null), []);
   /** Cancelling an edit or a deletion goes back to the series it started from. */
   const backToDetail = () => setModal(series?.fromDetail ? { ...series, name: 'detail' } : null);
@@ -527,6 +533,7 @@ export function App() {
   };
   const showFiltered = (limits: Partial<MangaFilter>) => {
     setModal(null);
+    setOpenRail(null);
     setShelf('read');
     changeFilter({ ...DEFAULT_FILTER, ...limits });
     go('database', { fromTop: true });
@@ -686,6 +693,7 @@ export function App() {
       if (!manga) return null;
       const sheet = {
         manga,
+        shelf: t(shelfNameOf(manga)),
         position,
         total: siblings.length,
         onStep: stepDetail,
@@ -797,7 +805,9 @@ export function App() {
       case 'maintenance':
         return <MaintenanceModal mangas={mangas} onClose={closeModal} />;
       case 'statistics':
-        return <StatisticsModal mangas={mangas} onClose={closeModal} />;
+        return (
+          <StatisticsModal mangas={mangas} onFilter={showFiltered} onPublisher={showPublisher} onClose={closeModal} />
+        );
       case 'deleteAll':
         return (
           <DeleteAllModal count={mangas.length} synced={!!sync.place} onConfirm={removeAll} onCancel={closeModal} />
@@ -824,6 +834,7 @@ export function App() {
           open={openRail === 'left'}
           onOpenChange={(open) => setOpenRail(open ? 'left' : null)}
           field={field}
+          onlySorts={shelf === 'reading'}
           restricted={restricted}
           onReset={resetLimits}
           viewMode={viewMode}
@@ -867,6 +878,7 @@ export function App() {
         <div className="flex-1 flex flex-col min-h-screen lg:pl-[72px] lg:pr-[72px]">
           <Header
             filtered={!isDefault}
+            onlySorts={shelf === 'reading'}
             viewMode={viewMode}
             onViewModeChange={setViewMode}
             alert={syncProblem ? t('syncProblem') : updateReady ? t('updateReady') : undefined}

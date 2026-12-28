@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useTranslation } from '../../i18n';
+import { useTranslation, withThousands } from '../../i18n';
 import type { Shelf } from '../../types';
 import { moveWithArrows } from '../ui/Menu';
 
@@ -52,7 +52,7 @@ export function Shelves({ shelf, label, counts, fresh = 0, onPick }: ShelvesProp
             onClick={() => id !== shelf && onPick(id)}
             className="ds-opt ui-hover"
           >
-            {t(name)} {counts && <b>{counts[id]}</b>}
+            {t(name)} {counts && <b>{withThousands(t, counts[id] ?? 0)}</b>}
             {id === 'reading' && fresh > 0 && (
               <span className="ds-badge" title={t('withNews', { n: fresh })}>
                 <span aria-hidden="true">+{fresh}</span>

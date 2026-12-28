@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { type StringKey, useTranslation } from '../../i18n';
 import { type FieldName, LAST_YEAR } from '../../lib/mangaForm';
 import { GENRES, genreCalled, genreName, pendingOf, STATUS_NAMES } from '../../lib/pending';
@@ -55,6 +56,7 @@ interface MangaFormProps {
 export function MangaForm({ id, form, onSubmit, mangas, editingId, children }: MangaFormProps) {
   const { t, language } = useTranslation();
   const { values, errors, set } = form;
+  const isNarrow = useMediaQuery('(max-width: 767px)');
   const isRead = values.shelf === 'read';
   const publishers = uniqueSorted(mangas.map((manga) => manga.publisher));
   const authors = uniqueSorted(mangas.flatMap((manga) => splitAuthors(manga.authors)));
@@ -91,9 +93,11 @@ export function MangaForm({ id, form, onSubmit, mangas, editingId, children }: M
       }}
     >
       <div className="ds-form">
+        {/* On a phone, what fills in the rest is the first thing. */}
+        {isNarrow && children}
         <CoverField value={values.coverImage} onChange={(coverImage) => set('coverImage', coverImage)} />
         <div className="ds-form__grid">
-          {children}
+          {!isNarrow && children}
           <Field name="title" label={t('title')} className="title" error={errors.title}>
             <input
               type="text"

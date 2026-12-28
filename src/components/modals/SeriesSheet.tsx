@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useRef } from 'react';
 import { coverSrc } from '../../data/covers';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
-import { useTranslation } from '../../i18n';
+import { useTranslation, withThousands } from '../../i18n';
 import { splitAuthors } from '../../lib/text';
 import type { Manga } from '../../types';
 import { Cover } from '../series/Cover';
@@ -10,6 +10,8 @@ import { Modal } from '../ui/Modal';
 
 export interface SeriesSheetProps {
   manga: Manga;
+  /** Where it is. */
+  shelf: string;
   /** Its place in the list it was opened from. */
   position: number;
   total: number;
@@ -32,6 +34,7 @@ interface SheetContent {
 /** A series in full. Read and pending ones share the layout and differ in the facts. */
 export function SeriesSheet({
   manga,
+  shelf,
   position,
   total,
   onStep,
@@ -76,7 +79,9 @@ export function SeriesSheet({
       >
         <Icon name="chevron-left" />
       </button>
-      <span aria-live="polite">{t('positionInList', { n: position + 1, total })}</span>
+      <span aria-live="polite">
+        {t('positionInList', { n: withThousands(t, position + 1), total: withThousands(t, total) })}
+      </span>
       <button
         type="button"
         onClick={() => onStep(1)}
@@ -93,6 +98,7 @@ export function SeriesSheet({
   return (
     <Modal
       title={manga.title}
+      heading={isWide ? shelf : undefined}
       size="max-w-5xl"
       className="ds-modal--detail"
       onClose={onClose}
@@ -101,9 +107,7 @@ export function SeriesSheet({
       <div ref={body} className="ds-detail" data-lenis-prevent>
         <div ref={info} className="ds-detail__info" data-lenis-prevent>
           <div className="ds-detail__top">
-            <p className="ds-detail__title" aria-hidden="true">
-              {manga.title}
-            </p>
+            <h3 className="ds-detail__title">{manga.title}</h3>
             <div>
               <p>
                 {splitAuthors(manga.authors).map((author, i) => (

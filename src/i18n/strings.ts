@@ -13,6 +13,8 @@ const es = {
   goToStart: 'Desubase: ir al inicio de la base de datos',
 
   // Shared words
+  /** Between groups of three digits. */
+  thousands: '.',
   series: 'series',
   seriesOne: 'serie',
   volumeOne: 'tomo',
@@ -63,6 +65,10 @@ const es = {
   to: 'Hasta',
   any: 'Cualquiera',
   resetFilters: 'Quitar filtros',
+  resetSort: 'Volver al orden inicial',
+  sort: 'Orden',
+  openSort: 'Abrir orden',
+  closeSort: 'Cerrar orden',
   indexScore: 'Nota',
   indexTitle: 'A–Z',
   indexReadingYear: 'Año',
@@ -89,6 +95,7 @@ const es = {
   backups: 'Copias de seguridad',
   maintenance: 'Mantenimiento',
   statistics: 'Estadísticas',
+  statisticsRead: 'Estadísticas de Leídas',
   dangerZone: 'Zona de peligro',
   deleteRead: 'Eliminar leídas',
 
@@ -113,7 +120,7 @@ const es = {
   editSeries: 'Editar serie',
   exampleTitle: 'Ej.: Monster',
   exampleAuthor: 'Ej.: Naoki Urasawa',
-  examplePublisher: 'Ej.: Planeta Cómic',
+  examplePublisher: 'Ej.: Shogakukan',
   exampleNotes: 'Qué te ha parecido, por qué esa nota…',
   chooseScore: 'Elige',
   chooseDemography: 'Elige',
@@ -202,7 +209,7 @@ const es = {
   // Series being read
   shelfReading: 'Leyendo',
   news: 'Novedades',
-  indexNews: 'Nuevo',
+  indexNews: 'Estado',
   newsFresh: 'Nuevos',
   newsFreshShort: 'Nuevo',
   newsUnmarked: 'Sin marcar',
@@ -417,6 +424,7 @@ const en: Record<StringKey, string> = {
   addSeries: 'Add series',
   goToStart: 'Desubase: go to the start of the database',
 
+  thousands: ',',
   series: 'series',
   seriesOne: 'series',
   volumeOne: 'volume',
@@ -465,6 +473,10 @@ const en: Record<StringKey, string> = {
   to: 'To',
   any: 'All',
   resetFilters: 'Clear filters',
+  resetSort: 'Back to the usual order',
+  sort: 'Sorting',
+  openSort: 'Open sorting',
+  closeSort: 'Close sorting',
   indexScore: 'Score',
   indexTitle: 'A–Z',
   indexReadingYear: 'Year',
@@ -490,6 +502,7 @@ const en: Record<StringKey, string> = {
   backups: 'Backups',
   maintenance: 'Maintenance',
   statistics: 'Statistics',
+  statisticsRead: 'Statistics of Read',
   dangerZone: 'Danger zone',
   deleteRead: 'Delete read series',
 
@@ -511,7 +524,7 @@ const en: Record<StringKey, string> = {
   editSeries: 'Edit series',
   exampleTitle: 'E.g. Monster',
   exampleAuthor: 'E.g. Naoki Urasawa',
-  examplePublisher: 'E.g. Planeta Cómic',
+  examplePublisher: 'E.g. Shogakukan',
   exampleNotes: 'What you thought of it, why that score…',
   chooseScore: 'Choose',
   chooseDemography: 'Choose',
@@ -598,7 +611,7 @@ const en: Record<StringKey, string> = {
   // Series being read
   shelfReading: 'Reading',
   news: 'What is new',
-  indexNews: 'New',
+  indexNews: 'Status',
   newsFresh: 'New',
   newsFreshShort: 'New',
   newsUnmarked: 'Unmarked',

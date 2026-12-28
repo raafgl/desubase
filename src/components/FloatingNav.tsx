@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useIsDesktop, useIsPhone } from '../hooks/useMediaQuery';
-import { countSeries, useTranslation } from '../i18n';
+import { countSeries, useTranslation, withThousands } from '../i18n';
 import { DUR, EASE, reducedMotion } from '../lib/motion';
 import type { MainView } from '../types';
 import { SECTION_ICONS } from './ui/Brand';
@@ -60,7 +60,7 @@ export function FloatingNav({ view, onView, count, addFormId, onCancelAdd, onInd
               <span className="ds-nav__l">{t(section)}</span>
               {section === 'database' && (
                 <span className="ds-nav__n" title={countSeries(t, count)}>
-                  {count}
+                  {withThousands(t, count)}
                 </span>
               )}
             </button>

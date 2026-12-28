@@ -7,6 +7,8 @@ import { Icon } from './ui/Icon';
 interface HeaderProps {
   /** Whether filters or order differ from the usual ones. */
   filtered: boolean;
+  /** Whether the shelf has nothing to filter, only an order. */
+  onlySorts: boolean;
   viewMode: ViewMode;
   onViewModeChange: (mode: ViewMode) => void;
   /** What needs looking at in the menu, if anything. */
@@ -19,6 +21,7 @@ interface HeaderProps {
 /** The logo, and on phones and tablets the buttons that open the side panels. */
 export function Header({
   filtered,
+  onlySorts,
   viewMode,
   onViewModeChange,
   alert,
@@ -36,11 +39,11 @@ export function Header({
           type="button"
           onClick={onOpenFilters}
           disabled={view !== 'database'}
-          aria-label={t('openFilters')}
+          aria-label={t(onlySorts ? 'openSort' : 'openFilters')}
           className={`ds-top__btn ui-hover ${filtered ? 'is-on' : ''}`}
         >
-          <Icon name="sliders" />
-          <span>{t('filters')}</span>
+          <Icon name={onlySorts ? 'sort' : 'sliders'} />
+          <span>{t(onlySorts ? 'sort' : 'filters')}</span>
         </button>
         <button
           type="button"

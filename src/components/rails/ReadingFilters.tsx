@@ -30,7 +30,7 @@ export function ReadingFilters({ filter, onChange, onAllUpToDate }: ReadingFilte
       />
       {onAllUpToDate && <ActionRow icon="check" label={t('allUpToDate')} onClick={onAllUpToDate} />}
       {!isDefaultReadingFilter(filter) && (
-        <ActionRow icon="close" label={t('resetFilters')} onClick={() => onChange(DEFAULT_READING_FILTER)} />
+        <ActionRow icon="close" label={t('resetSort')} onClick={() => onChange(DEFAULT_READING_FILTER)} />
       )}
     </>
   );
