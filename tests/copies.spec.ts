@@ -8,6 +8,7 @@ test.use({ viewport: { width: 900, height: 900 } });
 const drop = async (page: Page, title: string) => {
   await shelf(page, 'Pendientes').click();
   await card(page, title).click();
+  // The last one of the list, so the sheet closes.
   await page.getByRole('button', { name: 'Descartar', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 };

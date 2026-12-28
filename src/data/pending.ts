@@ -80,6 +80,8 @@ function readMatcher(mangas: Manga[]) {
 /* ------------------------------------------------------------------ */
 
 export interface PendingState {
+  /** Until then, a list that is missing may only be on its way. */
+  loaded: boolean;
   /** Whether each list is on this device. Without it, its shelf is not offered. */
   available: { pending: boolean; reading: boolean };
   pending: PendingManga[];
@@ -99,37 +101,53 @@ export function usePending(mangas: Manga[]): PendingState {
   const [readingList, setReadingList] = useState<PendingSeries[]>([]);
   const [own, setOwn] = useState<OwnSeries[]>([]);
   const [marks, setMarks] = useState<PendingMark[]>([]);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     const fail = (error: unknown) => console.error('[desubase] The pending series could not be read', error);
+    const waiting = new Set(['catalogue', 'reading', 'own', 'marks']);
+    /** What to do with a list, and the note that it is here. */
+    const arrive =
+      <T>(name: string, set: (list: T) => void) =>
+      (list: T) => {
+        set(list);
+        waiting.delete(name);
+        if (!waiting.size) setLoaded(true);
+      };
     const subscriptions = [
       liveQuery(() => db.pending.toArray()).subscribe({
-        next: setCatalogue,
+        next: arrive('catalogue', setCatalogue),
         error: fail,
       }),
       liveQuery(() => db.reading.toArray()).subscribe({
-        next: setReadingList,
+        next: arrive('reading', setReadingList),
         error: fail,
       }),
       liveQuery(async () => {
         const series = await db.own.toArray();
         await prepareCovers(series.map(({ coverImage = '' }) => ({ coverImage })));
         return series;
-      }).subscribe({ next: setOwn, error: fail }),
-      liveQuery(() => db.pendingMarks.toArray()).subscribe({ next: setMarks, error: fail }),
+      }).subscribe({ next: arrive('own', setOwn), error: fail }),
+      liveQuery(() => db.pendingMarks.toArray()).subscribe({ next: arrive('marks', setMarks), error: fail }),
     ];
     return () => subscriptions.forEach((subscription) => subscription.unsubscribe());
   }, []);
 
   const [catalogued, listedReading] = useMemo(() => {
     const ownOf = new Map(own.map((series) => [series.id, series]));
-    const complete = (series: PendingSeries) => toEntry(withEdits(series, ownOf.get(series.id)));
+    const isKept = ({ id }: PendingSeries) => !ownOf.get(id)?.deleted;
+    const complete = (series: PendingSeries) => {
+      const mine = ownOf.get(series.id);
+      const entry = toEntry(withEdits(series, mine));
+      if (mine?.base) entry.manga.added = true;
+      return entry;
+    };
     const known = new Set(catalogue.map(({ id }) => id));
     const added = own.flatMap(({ id, base }) => (base && !known.has(id) ? [{ ...base, id }] : []));
-    return [[...catalogue, ...added].map(complete), readingList.map(complete)];
+    return [[...catalogue, ...added].filter(isKept).map(complete), readingList.filter(isKept).map(complete)];
   }, [catalogue, readingList, own]);
 
-  return useMemo(() => {
+  const shelves = useMemo(() => {
     const markOf = new Map(marks.map((mark) => [mark.id, mark]));
     const inCollection = new Set(mangas.map((manga) => manga.id));
     const isRead = readMatcher(mangas);
@@ -185,16 +203,37 @@ export function usePending(mangas: Manga[]): PendingState {
       reading,
     };
   }, [catalogued, listedReading, own, marks, mangas]);
+  return { ...shelves, loaded };
 }
 
 /* ------------------------------------------------------------------ */
 /* Deciding                                                            */
 /* ------------------------------------------------------------------ */
 
-async function save(changes: Omit<PendingMark, 'rev'>[]) {
+/** Takes back what was decided. */
+export type Undo = () => Promise<void>;
+
+/** Where the lists put a series while nothing is decided about it. */
+export const stateInLists = (isInCatalogue: boolean, isInReading: boolean) =>
+  isInReading && !isInCatalogue ? 'reading' : 'pending';
+
+async function putBack(before: Map<string, PendingMark | undefined>) {
+  await db.transaction('rw', db.pendingMarks, db.pending, db.reading, async () => {
+    for (const [id, mark] of before) {
+      const now = await db.pendingMarks.get(id);
+      const state = stateInLists(!!(await db.pending.get(id)), !!(await db.reading.get(id)));
+      await db.pendingMarks.put({ ...(mark ?? { id, state }), rev: Math.max(Date.now(), (now?.rev ?? 0) + 1) });
+    }
+  });
+  announceLocalChange();
+}
+
+async function save(changes: Omit<PendingMark, 'rev'>[]): Promise<Undo> {
+  const before = new Map<string, PendingMark | undefined>();
   await db.transaction('rw', db.pendingMarks, async () => {
     for (const change of changes) {
       const previous = await db.pendingMarks.get(change.id);
+      before.set(change.id, previous);
       // The chapter stays, in case the series comes back to the shelf.
       const chapter = change.chapter ?? previous?.chapter;
       const rev = Math.max(Date.now(), (previous?.rev ?? 0) + 1);
@@ -202,6 +241,7 @@ async function save(changes: Omit<PendingMark, 'rev'>[]) {
     }
   });
   announceLocalChange();
+  return () => putBack(before);
 }
 const mark = (id: string, state: PendingMark['state'], series?: string) => save([{ id, state, series }]);
 
@@ -214,6 +254,16 @@ export const recoverPending = (id: string) => mark(id, 'pending');
 /** Everything out so far has been read. */
 export const markUpToDate = (series: PendingSeries[]) =>
   save(series.map(({ id, chapter }) => ({ id, state: 'reading' as const, chapter })));
+
+/** The last chapter read, whichever it is. */
+export const markChapter = (id: string, chapter: string) => save([{ id, state: 'reading', chapter }]);
+
+/** Only for the ones added in the app: the others belong to the lists. */
+export async function deleteAdded(id: string) {
+  const previous = await db.own.get(id);
+  await db.own.put({ id, rev: Math.max(Date.now(), (previous?.rev ?? 0) + 1), deleted: true });
+  announceLocalChange();
+}
 
 /** The facts of a series and its cover, as the form gives them. */
 export type PendingInput = Omit<PendingSeries, 'id'> & { coverImage: string };

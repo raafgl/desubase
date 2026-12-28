@@ -2,15 +2,19 @@ import { type Language, useTranslation } from '../../i18n';
 import { STATUS_NAMES } from '../../lib/pending';
 import type { PendingSeries, Progress } from '../../types';
 import { Icon } from '../ui/Icon';
+import { ChapterField } from './ChapterField';
 import { Fact, SeriesSheet, type SeriesSheetProps, SheetNotes } from './SeriesSheet';
 
 interface ReadingModalProps extends SeriesSheetProps {
   series: PendingSeries;
   progress: Progress;
   onUpToDate: () => void;
+  onChapter: (chapter: string) => void;
   onFinish: () => void;
   onReturn: () => void;
   onEdit: () => void;
+  /** Only for the ones added in the app. */
+  onDelete?: () => void;
 }
 
 const LOCALES: Record<Language, string> = { es: 'es-ES', en: 'en-GB' };
@@ -25,9 +29,11 @@ export function ReadingModal({
   series,
   progress,
   onUpToDate,
+  onChapter,
   onFinish,
   onReturn,
   onEdit,
+  onDelete,
   ...sheet
 }: ReadingModalProps) {
   const { t, language } = useTranslation();
@@ -42,7 +48,9 @@ export function ReadingModal({
         <>
           <Fact name={t('lastChapter')}>{chapter}</Fact>
           <Fact name={t('chapterDate')}>{chapterDate && formatDay(chapterDate, language)}</Fact>
-          <Fact name={t('readUpTo')}>{seen}</Fact>
+          <Fact name={t('readUpTo')}>
+            <ChapterField key={`${series.id}-${seen}`} seen={seen} onChange={onChapter} />
+          </Fact>
           <Fact name={t('volumes')}>{series.volumes ? String(series.volumes) : t('noVolumes')}</Fact>
           <Fact name={t('statusInJapan')}>{t(STATUS_NAMES[series.status])}</Fact>
           <Fact name={t('publicationYear')}>{series.year || undefined}</Fact>
@@ -78,6 +86,11 @@ export function ReadingModal({
         <button type="button" onClick={onReturn} className="ds-link">
           {t('returnToPending')}
         </button>
+        {onDelete && (
+          <button type="button" onClick={onDelete} className="ds-link">
+            {t('delete')}
+          </button>
+        )}
         {url && (
           <a href={url} target="_blank" rel="noopener noreferrer" className="ds-link">
             {t('seeOnMangaUpdates')}

@@ -12,6 +12,8 @@ interface PendingModalProps extends SeriesSheetProps {
   onDrop: () => void;
   onRecover: () => void;
   onEdit: () => void;
+  /** Only for the ones added in the app. */
+  onDelete?: () => void;
 }
 
 export function PendingModal({
@@ -22,6 +24,7 @@ export function PendingModal({
   onDrop,
   onRecover,
   onEdit,
+  onDelete,
   ...sheet
 }: PendingModalProps) {
   const { t, language } = useTranslation();
@@ -72,6 +75,11 @@ export function PendingModal({
         <button type="button" onClick={onEdit} className="ds-link">
           {t('editFacts')}
         </button>
+        {onDelete && (
+          <button type="button" onClick={onDelete} className="ds-link">
+            {t('delete')}
+          </button>
+        )}
         {url && (
           <a href={url} target="_blank" rel="noopener noreferrer" className="ds-link">
             {t('seeOnMangaUpdates')}

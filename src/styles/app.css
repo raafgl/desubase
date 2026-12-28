@@ -1271,3 +1271,133 @@ section + section > .ds-found {
     grid-column: span 12;
   }
 }
+
+/* ---- the shelves stay at the top ---- */
+.ds-shelves__mark {
+  display: block;
+  height: 1px;
+  margin-bottom: -1px;
+}
+.ds-shelves--stay {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+/* Over the series it needs a surface: the one of the floating bar. */
+.ds-shelves.is-stuck {
+  background: var(--tint-a);
+}
+html[data-mode='dark'] .ds-shelves.is-stuck {
+  background: var(--float);
+}
+.ds-shelves .ds-badge {
+  padding: 2px 6px;
+  font-size: 12px;
+  letter-spacing: 0;
+}
+.ds-shelves [aria-checked='true'] .ds-badge {
+  border-color: var(--on-fg);
+}
+@media (max-width: 639px) {
+  /* Three names, their counts and the news have to fit. */
+  .ds-shelves--stay button {
+    gap: 5px;
+    padding-inline: 4px;
+    letter-spacing: 0.02em;
+  }
+  .ds-shelves--stay b {
+    font-size: 12px;
+  }
+  .ds-shelves .ds-badge {
+    padding-inline: 4px;
+  }
+}
+@media (max-width: 379px) {
+  .ds-shelves--stay button {
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+}
+
+/* ---- index of phones and tablets ---- */
+@media (max-width: 1023px) {
+  .ds-navact--index {
+    display: flex;
+    height: 56px;
+    border: 1px solid var(--fg);
+    pointer-events: auto;
+  }
+  .ds-navact--index button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    color: var(--fg);
+    cursor: pointer;
+  }
+}
+@media (max-width: 639px) {
+  .ds-navact--index {
+    height: 58px;
+  }
+}
+.ds-jump + .ds-jump {
+  border-top: 1px solid var(--fg);
+}
+.ds-jump > div:last-child {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  overflow: hidden;
+  border-top: 1px solid var(--fg);
+}
+.ds-jump > .is-wide:last-child {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+.ds-jump button {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 52px;
+  margin: 0 -1px -1px 0;
+  padding: 16px 8px;
+  border-right: 1px solid var(--fg);
+  border-bottom: 1px solid var(--fg);
+  cursor: pointer;
+}
+.ds-jump .is-wide button {
+  justify-content: space-between;
+  padding-inline: 20px;
+}
+.ds-jump b {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+}
+.ds-jump small {
+  font: 400 12px/1 var(--font-mono);
+}
+.ds-jump .is-on {
+  background: var(--fg);
+  color: var(--on-fg);
+}
+
+/* ---- the last chapter read ---- */
+.ds-chapter {
+  display: flex;
+  align-items: center;
+}
+.ds-chapter input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+.ds-chapter .ds-step {
+  margin-block: -10px;
+}

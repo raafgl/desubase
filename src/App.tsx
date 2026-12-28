@@ -21,11 +21,14 @@ import { hasDraft, keepDraft, readDraft } from './data/draft';
 import {
   adoptCover,
   beginPending,
+  deleteAdded,
   dropPending,
+  markChapter,
   markRead,
   markUpToDate,
   recoverPending,
   savePending,
+  type Undo,
   usePending,
 } from './data/pending';
 import { type SyncState, useSyncState } from './data/sync';
@@ -45,6 +48,7 @@ import {
   pendingInputOf,
 } from './lib/mangaForm';
 import { notify } from './lib/notices';
+import { keepPlace, type Place, readPlace } from './lib/place';
 import { pendingOf } from './lib/pending';
 import { sameTitle } from './lib/text';
 import {
@@ -89,6 +93,7 @@ const modals = {
   delete: () => import('./components/modals/DeleteModals'),
   export: () => import('./components/modals/ExportModal'),
   import: () => import('./components/modals/ImportModal'),
+  index: () => import('./components/modals/IndexModal'),
   backups: () => import('./components/modals/BackupsModal'),
   maintenance: () => import('./components/modals/MaintenanceModal'),
   statistics: () => import('./components/modals/StatisticsModal'),
@@ -102,6 +107,7 @@ const DeleteModal = lazy(() => modals.delete().then((m) => ({ default: m.DeleteM
 const DeleteAllModal = lazy(() => modals.delete().then((m) => ({ default: m.DeleteAllModal })));
 const ExportModal = lazy(() => modals.export().then((m) => ({ default: m.ExportModal })));
 const ImportModal = lazy(() => modals.import().then((m) => ({ default: m.ImportModal })));
+const IndexModal = lazy(() => modals.index().then((m) => ({ default: m.IndexModal })));
 const BackupsModal = lazy(() => modals.backups().then((m) => ({ default: m.BackupsModal })));
 const MaintenanceModal = lazy(() => modals.maintenance().then((m) => ({ default: m.MaintenanceModal })));
 const StatisticsModal = lazy(() => modals.statistics().then((m) => ({ default: m.StatisticsModal })));
@@ -110,7 +116,7 @@ const SyncModal = lazy(() => modals.sync().then((m) => ({ default: m.SyncModal }
 /** The modal on screen. `list` has the ids that "previous" and "next" go through. */
 type ModalState =
   | { name: 'detail' | 'edit' | 'delete' | 'replaceDraft'; id: string; list: string[]; fromDetail: boolean }
-  | { name: MenuModal | 'allUpToDate' }
+  | { name: MenuModal | 'allUpToDate' | 'index' }
   /** What was searched is going to the form, where there is another series already. */
   | { name: 'replaceDraftWith'; title: string };
 
@@ -130,7 +136,7 @@ const parsePerPage = (saved: string | null): ItemsPerPage => (saved === 'all' ? 
 export function App() {
   const { t } = useTranslation();
   const { status, mangas, retry } = useCollection();
-  const { available, pending, dropped, reading } = usePending(mangas);
+  const { available, pending, dropped, reading, loaded: shelvesLoaded } = usePending(mangas);
   const boot = useBoot();
   const sync = useSyncState();
   const mode = useMode();
@@ -139,15 +145,16 @@ export function App() {
   const [viewMode, setViewMode] = usePersistentState('manga_db_view_mode', parseViewMode);
   const [columns, setColumns] = usePersistentState('manga_db_grid_columns', parseColumns);
   const [perPage, savePerPage] = usePersistentState('manga_db_items_per_page', parsePerPage);
-  const [filter, setFilter] = useState<MangaFilter>(DEFAULT_FILTER);
-  const [chosenShelf, setShelf] = useState<Shelf>('read');
-  const [pendingFilter, setPendingFilter] = useState<PendingFilter>(DEFAULT_PENDING_FILTER);
-  const [readingFilter, setReadingFilter] = useState<ReadingFilter>(DEFAULT_READING_FILTER);
-  const [wantedPage, setPage] = useState(1);
+  const [start] = useState(readPlace);
+  const [filter, setFilter] = useState<MangaFilter>(start.filter);
+  const [chosenShelf, setShelf] = useState<Shelf>(start.shelf);
+  const [pendingFilter, setPendingFilter] = useState<PendingFilter>(start.pendingFilter);
+  const [readingFilter, setReadingFilter] = useState<ReadingFilter>(start.readingFilter);
+  const [wantedPage, setPage] = useState(start.page);
   const [wantedGroup, setWantedGroup] = useState<string | null>(null);
   const [openRail, setOpenRail] = useState<'left' | 'right' | null>(null);
   const [modal, setModal] = useState<ModalState | null>(null);
-  const [searchMemory, setSearchMemory] = useState<SearchMemory>({ query: '', shown: 36 });
+  const [searchMemory, setSearchMemory] = useState<SearchMemory>(start.search);
   const [searchCount, setSearchCount] = useState(0);
   const cancelAdd = useRef(() => {});
   /** What the form of "Edit" started with. */
@@ -156,7 +163,29 @@ export function App() {
   const layerOpen = useAnyLayerOpen();
   const scroll = useSmoothScroll(layerOpen);
   const scroller = useRef(scroll);
-  const { view, go, settle } = useSection(scroller);
+  const { view, go, settle } = useSection(scroller, start);
+
+  const place = useRef<Omit<Place, 'scroll'>>(start);
+  place.current = {
+    view,
+    shelf: chosenShelf,
+    filter,
+    readingFilter,
+    pendingFilter,
+    page: wantedPage,
+    search: searchMemory,
+  };
+  useEffect(() => {
+    // A phone may close the app without another word once it is out of sight.
+    const keep = () => keepPlace({ ...place.current, scroll: window.scrollY });
+    const keepHidden = () => document.visibilityState === 'hidden' && keep();
+    window.addEventListener('pagehide', keep);
+    document.addEventListener('visibilitychange', keepHidden);
+    return () => {
+      window.removeEventListener('pagehide', keep);
+      document.removeEventListener('visibilitychange', keepHidden);
+    };
+  }, []);
 
   useEffect(() => {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', BROWSER_COLORS[mode][view]);
@@ -244,6 +273,17 @@ export function App() {
     setPage(n);
     scroll.to(0);
   };
+  /** From the index of phones and tablets, once it no longer holds the page still. */
+  const jump = useRef<() => void>(null);
+  const jumpTo = (action: () => void) => {
+    jump.current = action;
+    setModal(null);
+  };
+  useEffect(() => {
+    if (layerOpen) return;
+    jump.current?.();
+    jump.current = null;
+  }, [layerOpen]);
   const goToSegment = (segment: Segment) => {
     setPage(segment.page);
     setWantedGroup(segment.key);
@@ -370,7 +410,7 @@ export function App() {
   };
   const remove = async (target: Manga) => {
     try {
-      await deleteManga(target.id);
+      await (pendingOf(target) ? deleteAdded : deleteManga)(target.id);
       notify(t('noticeDeleted', { name: target.title }), 'info');
       setModal(null);
     } catch (error) {
@@ -402,15 +442,32 @@ export function App() {
     if (series && hasDraft() && readDraft().pendingId !== target.id) setModal({ ...series, name: 'replaceDraft' });
     else void startReading(target);
   };
+  const undoing = (undo: Undo, after = () => {}) => ({
+    label: t('undo'),
+    run: () => {
+      undo().then(after, (error) => {
+        console.error('[desubase] The decision was not taken back', error);
+        notify(t('noticeSaveError'), 'error');
+      });
+    },
+  });
+  /** `goesOn`: shows the next one of the list, to go through many of them. */
   const decide = async (
     target: PendingManga,
     decision: typeof dropPending,
-    notice: 'noticeDropped' | 'noticeRecovered' | 'noticeBegun'
+    notice: 'noticeDropped' | 'noticeRecovered' | 'noticeBegun',
+    goesOn = false
   ) => {
     try {
-      await decision(target.id);
-      notify(t(notice, { name: target.title }), 'info');
-      setModal(null);
+      const undo = await decision(target.id);
+      const next = goesOn && siblings[position + 1];
+      const back = () =>
+        goesOn &&
+        series &&
+        // Not over something else that was opened meanwhile.
+        setModal((current) => (current && current.name !== 'detail' ? current : { ...series, id: target.id }));
+      notify(t(notice, { name: target.title }), 'info', undoing(undo, back));
+      setModal(series && next ? { ...series, id: next } : null);
     } catch (error) {
       console.error('[desubase] The decision was not saved', error);
       notify(t('noticeSaveError'), 'error');
@@ -428,10 +485,19 @@ export function App() {
   );
   const catchUp = async (targets: PendingManga[], notice: string) => {
     try {
-      await markUpToDate(targets.map((target) => target.pending));
-      notify(notice);
+      const undo = await markUpToDate(targets.map((target) => target.pending));
+      notify(notice, 'success', undoing(undo));
     } catch (error) {
       console.error('[desubase] The chapters were not marked', error);
+      notify(t('noticeSaveError'), 'error');
+    }
+  };
+
+  const setChapter = async (target: PendingManga, chapter: string) => {
+    try {
+      await markChapter(target.id, chapter);
+    } catch (error) {
+      console.error('[desubase] The chapter was not saved', error);
       notify(t('noticeSaveError'), 'error');
     }
   };
@@ -471,7 +537,8 @@ export function App() {
   };
 
   const lastChange = useMemo(() => mangas.reduce((latest, item) => Math.max(latest, revOf(item)), 0), [mangas]);
-  const isWaiting = !mangas.length && (status === 'loading' || !boot.done);
+  const isWaiting =
+    (!mangas.length && (status === 'loading' || !boot.done)) || (chosenShelf !== 'read' && !shelvesLoaded);
 
   /** Why the shelf has nothing to show, and what to do about it. */
   const renderEmpty = () => {
@@ -565,6 +632,7 @@ export function App() {
           mangas={mangas}
           reading={reading}
           pending={pending}
+          dropped={dropped}
           viewMode={viewMode}
           columns={columns}
           memory={searchMemory}
@@ -595,6 +663,7 @@ export function App() {
                 reading: available.reading ? reading.length : undefined,
                 pending: available.pending ? pending.length : undefined,
               }}
+              fresh={reading.filter(({ progress }) => progress?.fresh).length}
               onPick={changeShelf}
             />
           )
@@ -641,6 +710,10 @@ export function App() {
           () => setModal({ ...modal, name: 'detail' })
         );
       }
+      const askToDelete = () => setModal({ ...modal, name: 'delete', fromDetail: true });
+      if (modal.name === 'delete') {
+        return <DeleteModal manga={manga} onConfirm={() => remove(manga)} onCancel={backToDetail} />;
+      }
       if (unread?.progress) {
         return (
           <ReadingModal
@@ -648,9 +721,11 @@ export function App() {
             series={unread.pending}
             progress={unread.progress}
             onUpToDate={() => void catchUp([unread], t('noticeUpToDate', { name: unread.title }))}
+            onChapter={(chapter) => void setChapter(unread, chapter)}
             onFinish={() => askToRead(unread)}
             onReturn={() => decide(unread, recoverPending, 'noticeRecovered')}
             onEdit={() => void openEdit(unread)}
+            onDelete={unread.added ? askToDelete : undefined}
           />
         );
       }
@@ -662,29 +737,25 @@ export function App() {
             dropped={dropped.includes(unread)}
             onBegin={() => decide(unread, beginPending, 'noticeBegun')}
             onRead={() => askToRead(unread)}
-            onDrop={() => decide(unread, dropPending, 'noticeDropped')}
-            onRecover={() => decide(unread, recoverPending, 'noticeRecovered')}
+            onDrop={() => decide(unread, dropPending, 'noticeDropped', true)}
+            onRecover={() => decide(unread, recoverPending, 'noticeRecovered', true)}
             onEdit={() => void openEdit(unread)}
+            onDelete={unread.added ? askToDelete : undefined}
           />
         );
       }
-      switch (modal.name) {
-        case 'detail':
-          return (
-            <DetailModal
-              {...sheet}
-              onEdit={() => {
-                editing.current = formOf(manga);
-                setModal({ ...modal, name: 'edit', fromDetail: true });
-              }}
-              onDelete={() => setModal({ ...modal, name: 'delete', fromDetail: true })}
-              onPublisher={showPublisher}
-              onYear={(year) => showFiltered({ minYear: year, maxYear: year })}
-            />
-          );
-        case 'delete':
-          return <DeleteModal manga={manga} onConfirm={() => remove(manga)} onCancel={backToDetail} />;
-      }
+      return (
+        <DetailModal
+          {...sheet}
+          onEdit={() => {
+            editing.current = formOf(manga);
+            setModal({ ...modal, name: 'edit', fromDetail: true });
+          }}
+          onDelete={askToDelete}
+          onPublisher={showPublisher}
+          onYear={(year) => showFiltered({ minYear: year, maxYear: year })}
+        />
+      );
     }
     switch (modal.name) {
       case 'replaceDraftWith':
@@ -702,6 +773,18 @@ export function App() {
           >
             <p className="ds-p">{t('allUpToDateText', { n: behind.length })}</p>
           </ConfirmModal>
+        );
+      case 'index':
+        return (
+          <IndexModal
+            title={t(field)}
+            segments={segments}
+            onSegment={(segment) => jumpTo(() => goToSegment(segment))}
+            page={page}
+            pages={pages}
+            onPage={(n) => jumpTo(() => changePage(n))}
+            onClose={closeModal}
+          />
         );
       case 'sync':
         return <SyncModal sync={sync} onClose={closeModal} />;
@@ -735,6 +818,7 @@ export function App() {
           count={mangas.length}
           addFormId={ADD_FORM_ID}
           onCancelAdd={() => cancelAdd.current()}
+          onIndex={segments.length > 1 || pages > 1 ? () => setModal({ name: 'index' }) : undefined}
         />
         <LeftRail
           open={openRail === 'left'}

@@ -11,6 +11,8 @@ import { Icon } from '../ui/Icon';
 import { SectionBand } from '../ui/SectionBand';
 
 const BATCH = 36;
+/** In the order they are shown. */
+const SHELVES = ['shelfRead', 'shelfReading', 'shelfPending', 'shelfDropped'] as const;
 
 export interface SearchMemory {
   query: string;
@@ -23,6 +25,7 @@ interface SearchViewProps {
   /** Series still to read. They only appear when something is searched. */
   reading: Manga[];
   pending: Manga[];
+  dropped: Manga[];
   viewMode: ViewMode;
   columns: GridColumns;
   memory: SearchMemory;
@@ -31,7 +34,17 @@ interface SearchViewProps {
   onAdd: (title: string) => void;
 }
 
-export function SearchView({ mangas, reading, pending, viewMode, columns, memory, onOpen, onAdd }: SearchViewProps) {
+export function SearchView({
+  mangas,
+  reading,
+  pending,
+  dropped,
+  viewMode,
+  columns,
+  memory,
+  onOpen,
+  onAdd,
+}: SearchViewProps) {
   const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState(memory.query);
@@ -39,19 +52,19 @@ export function SearchView({ mangas, reading, pending, viewMode, columns, memory
   // Typing stays immediate; the results follow when there is time to paint them.
   const deferredQuery = useDeferredValue(query);
   const index = useMemo(() => buildSearchIndex(mangas), [mangas]);
-  const readingIndex = useMemo(() => buildSearchIndex(reading), [reading]);
-  const pendingIndex = useMemo(() => buildSearchIndex(pending), [pending]);
-  const read = useMemo(() => searchMangas(index, deferredQuery), [index, deferredQuery]);
-  const current = useMemo(
-    () => (deferredQuery.trim() ? searchMangas(readingIndex, deferredQuery) : []),
-    [readingIndex, deferredQuery]
+  const others = useMemo(
+    () => [reading, pending, dropped].map((series) => buildSearchIndex(series)),
+    [reading, pending, dropped]
   );
-  const unread = useMemo(
-    () => (deferredQuery.trim() ? searchMangas(pendingIndex, deferredQuery) : []),
-    [pendingIndex, deferredQuery]
-  );
+  const found = useMemo(() => {
+    const isAsked = !!deferredQuery.trim();
+    return [
+      searchMangas(index, deferredQuery),
+      ...others.map((other) => (isAsked ? searchMangas(other, deferredQuery) : [])),
+    ];
+  }, [index, others, deferredQuery]);
   /** One after the other, as they are seen. */
-  const results = useMemo(() => [...read, ...current, ...unread], [read, current, unread]);
+  const results = useMemo(() => found.flat(), [found]);
 
   const search = (text: string) => {
     setQuery(text);
@@ -81,21 +94,19 @@ export function SearchView({ mangas, reading, pending, viewMode, columns, memory
   const latest = useRef(results);
   latest.current = results;
   const open = useMemo(() => (manga: Manga) => onOpen(manga, latest.current), [onOpen]);
-  const groups = [
-    { name: t('shelfRead'), total: read.length, first: 0, mangas: read.slice(0, shown) },
-    {
-      name: t('shelfReading'),
-      total: current.length,
-      first: read.length,
-      mangas: current.slice(0, Math.max(0, shown - read.length)),
-    },
-    {
-      name: t('shelfPending'),
-      total: unread.length,
-      first: read.length + current.length,
-      mangas: unread.slice(0, Math.max(0, shown - read.length - current.length)),
-    },
-  ].filter((group) => group.mangas.length);
+  let first = 0;
+  const groups = found
+    .map((series, i) => {
+      const group = {
+        name: t(SHELVES[i]),
+        total: series.length,
+        first,
+        mangas: series.slice(0, Math.max(0, shown - first)),
+      };
+      first += series.length;
+      return group;
+    })
+    .filter((group) => group.mangas.length);
   const Item = viewMode === 'grid' ? SeriesCard : SeriesRow;
 
   return (

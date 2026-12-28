@@ -80,6 +80,8 @@ export interface OwnSeries {
   rev: number;
   /** The whole series, when it was added in the app and not taken from the lists. */
   base?: Omit<PendingSeries, 'id'>;
+  /** It was added here and then deleted. Kept so that no device or list brings it back. */
+  deleted?: boolean;
   /** The corrections. They go before what the lists say; an empty one removes the fact. */
   edits?: { [K in EditableFact]?: PendingSeries[K] | null };
   /** The volumes the lists gave when they were corrected. Once the lists change, they are right again. */
@@ -108,7 +110,12 @@ export interface Progress {
   fresh: number;
 }
 /** A series still to read, or being read, in the shape the views understand. It is never saved in the collection. */
-export type PendingManga = Manga & { pending: PendingSeries; progress?: Progress };
+export type PendingManga = Manga & {
+  pending: PendingSeries;
+  progress?: Progress;
+  /** It was added in the app, so it can also be deleted. */
+  added?: boolean;
+};
 
 /** The parts of the database. */
 export type Shelf = 'read' | 'reading' | 'pending';

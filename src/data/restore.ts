@@ -1,6 +1,7 @@
 import type { OwnSeries } from '../types';
 import { announceLocalChange, replaceCollection } from './collection';
 import { db, type PendingMark } from './db';
+import { stateInLists } from './pending';
 import { type Decisions, parseSnapshot, takeSnapshot } from './snapshots';
 
 /** The same, whatever the order of the fields. */
@@ -12,8 +13,8 @@ const same = (a: object | undefined, b: object) => {
 /** `same` for series: their facts are objects of their own. */
 const sameOwn = (a: OwnSeries | undefined, b: OwnSeries) =>
   !!a &&
-  JSON.stringify([a.base, a.edits, a.volumesBefore, a.coverImage]) ===
-    JSON.stringify([b.base, b.edits, b.volumesBefore, b.coverImage]);
+  JSON.stringify([a.base, a.edits, a.volumesBefore, a.coverImage, a.deleted]) ===
+    JSON.stringify([b.base, b.edits, b.volumesBefore, b.coverImage, b.deleted]);
 
 /**
  * Leaves "Leyendo" and "Pendientes" as they were. Everything it changes gets a
@@ -50,7 +51,7 @@ export async function restoreDecisions({ marks, own }: Decisions) {
       // Nothing had been decided about it: it was where the lists put it.
       const undecided: PendingMark = {
         id,
-        state: reading.has(id) && !catalogue.has(id) ? 'reading' : 'pending',
+        state: stateInLists(catalogue.has(id), reading.has(id)),
         rev: revAfter(mark),
       };
       if (!same(mark, undecided)) nextMarks.push(undecided);
