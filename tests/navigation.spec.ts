@@ -90,8 +90,10 @@ test('a series added by mistake can be deleted, on every device', async ({ page 
 
   // The ones of the lists only can be dropped.
   await card(page, 'Duna').click();
+  await expect(page.getByRole('dialog', { name: 'Duna' }).getByRole('button', { name: 'Descartar' })).toBeVisible();
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Eliminar' })).toHaveCount(0);
   await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await card(page, 'Error').click();
   await page.getByRole('dialog', { name: 'Error' }).getByRole('button', { name: 'Eliminar' }).click();
   await page.getByRole('dialog', { name: 'Eliminar serie' }).getByRole('button', { name: 'Eliminar' }).click();
