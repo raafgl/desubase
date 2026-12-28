@@ -45,7 +45,7 @@ interface MangaFormProps {
   form: ReturnType<typeof useMangaForm>;
   onSubmit: () => void;
   mangas: Manga[];
-  /** The series being edited, which is not a duplicate of itself. */
+  /** The series being edited. */
   editingId?: string;
   /** Goes before the fields. */
   children?: ReactNode;
@@ -58,8 +58,10 @@ export function MangaForm({ id, form, onSubmit, mangas, editingId, children }: M
   const isRead = values.shelf === 'read';
   const publishers = uniqueSorted(mangas.map((manga) => manga.publisher));
   const authors = uniqueSorted(mangas.flatMap((manga) => splitAuthors(manga.authors)));
+  // Neither the one being edited nor the one that is moving to the collection is a duplicate of itself.
+  const itself = [editingId, values.pendingId];
   const duplicate =
-    values.title.trim() && mangas.find((manga) => manga.id !== editingId && sameTitle(manga.title, values.title));
+    values.title.trim() && mangas.find((manga) => !itself.includes(manga.id) && sameTitle(manga.title, values.title));
 
   const props = (name: FieldName) => ({
     id: fieldId(name),

@@ -27,7 +27,8 @@ interface SearchViewProps {
   columns: GridColumns;
   memory: SearchMemory;
   onOpen: (manga: Manga, results: Manga[]) => void;
-  onAdd: () => void;
+  /** Takes what was searched to the form. */
+  onAdd: (title: string) => void;
 }
 
 export function SearchView({ mangas, reading, pending, viewMode, columns, memory, onOpen, onAdd }: SearchViewProps) {
@@ -133,7 +134,8 @@ export function SearchView({ mangas, reading, pending, viewMode, columns, memory
       {results.length ? (
         groups.map((group) => (
           <section key={`${viewMode}-${group.first}`}>
-            {unread.length > 0 && (
+            {/* Without a search there are only series read. */}
+            {deferredQuery.trim() && (
               <h2 className="ds-lab ds-found">
                 {group.name} <b>{group.total}</b>
               </h2>
@@ -161,14 +163,14 @@ export function SearchView({ mangas, reading, pending, viewMode, columns, memory
           title={t(mangas.length ? 'noMatchTitle' : 'emptyTitle')}
           text={mangas.length ? t('noMatchSearch', { query: deferredQuery.trim() }) : t('emptyText')}
         >
+          <button type="button" onClick={() => onAdd(query.trim())} className="ds-main ui-hover">
+            {t('addSeries')}
+          </button>
           {query && (
-            <button type="button" onClick={() => search('')} className="ds-main ui-hover">
+            <button type="button" onClick={() => search('')} className="ds-quiet ui-hover">
               {t('clear')}
             </button>
           )}
-          <button type="button" onClick={onAdd} className={`${query ? 'ds-quiet' : 'ds-main'} ui-hover`}>
-            {t('addSeries')}
-          </button>
         </EmptyState>
       )}
       {hasMore && <div ref={end} aria-hidden="true" style={{ height: 1 }} />}

@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { restoreSnapshot } from '../../data/collection';
 import type { SnapshotReason } from '../../data/db';
+import { restoreSnapshot } from '../../data/restore';
 import { takeSnapshot, useSnapshots } from '../../data/snapshots';
-import { countSeries, type StringKey, useTranslation } from '../../i18n';
+import { type StringKey, useTranslation } from '../../i18n';
 import { notify } from '../../lib/notices';
 import { Icon } from '../ui/Icon';
 import { Modal } from '../ui/Modal';
@@ -64,7 +64,7 @@ export function BackupsModal({ onClose }: { onClose: () => void }) {
         {snapshots.map((snapshot) =>
           asking === snapshot.fileName ? (
             <div key={snapshot.fileName} className="ds-ask" role="group" aria-label={t('restore')}>
-              <p>{t('restoreQuestion')}</p>
+              <p>{t(snapshot.complete ? 'restoreQuestion' : 'restoreOnlyRead')}</p>
               <div className="ds-foot">
                 <button type="button" onClick={() => setAsking(null)} disabled={busy !== null} className="ui-hover">
                   {t('cancel')}
@@ -86,7 +86,7 @@ export function BackupsModal({ onClose }: { onClose: () => void }) {
               key={snapshot.fileName}
               icon="restore"
               title={new Date(snapshot.createdAt).toLocaleString(language, { dateStyle: 'long', timeStyle: 'short' })}
-              text={`${t(REASONS[snapshot.reason ?? 'manual'])} · ${countSeries(t, snapshot.itemCount)}`}
+              text={`${t(REASONS[snapshot.reason ?? 'manual'])} · ${t(snapshot.complete ? 'backupComplete' : 'backupOnlyRead', { n: snapshot.itemCount })}`}
               end={t('restore')}
               disabled={busy !== null}
               onClick={() => setAsking(snapshot.fileName)}

@@ -171,6 +171,13 @@ export interface Notice {
   id: number;
   message: string;
   type: NoticeType;
+  action?: NoticeAction;
+}
+export interface NoticeAction {
+  label: string;
+  run: () => void;
+  /** The notice waits until it is answered. */
+  stays?: boolean;
 }
 
 /** Modals opened from the menu. */

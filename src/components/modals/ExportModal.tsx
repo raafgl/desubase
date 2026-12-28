@@ -39,9 +39,11 @@ export function ExportModal({ all, visible, onClose }: ExportModalProps) {
     setBusy(id);
     const failed: string[] = [];
     const saved: string[] = [];
+    let missingCovers = 0;
     for (const format of formats) {
       try {
-        const file = await exportFile(format, onlyVisible ? visible : all, language);
+        const file = await exportFile(format, onlyVisible ? visible : all, language, !onlyVisible);
+        missingCovers += file.missingCovers;
         (file.saved ? saved : failed).push(file.name);
       } catch (error) {
         console.error('[desubase] Export failed', error);
@@ -51,7 +53,8 @@ export function ExportModal({ all, visible, onClose }: ExportModalProps) {
     setBusy(null);
     if (failed.length) notify(t('noticeNotExported', { name: failed.join(', ') }), 'error');
     else {
-      notify(t('noticeExported', { name: saved.join(', ') }));
+      if (missingCovers) notify(t('noticeMissingCovers', { n: missingCovers }), 'error');
+      else notify(t('noticeExported', { name: saved.join(', ') }));
       onClose();
     }
   };
@@ -77,7 +80,7 @@ export function ExportModal({ all, visible, onClose }: ExportModalProps) {
           </div>
         ) : (
           <div className="ds-kv">
-            <span>{t('exportAll')}</span>
+            <span>{t('shelfRead')}</span>
             <b>{countSeries(t, all.length)}</b>
           </div>
         )}
@@ -86,9 +89,10 @@ export function ExportModal({ all, visible, onClose }: ExportModalProps) {
             key={option.id}
             icon={option.icon}
             title={t(busy === option.id ? 'generating' : option.title)}
-            text={t(option.text)}
+            text={t(onlyVisible && option.id === 'json' ? 'jsonVisibleText' : option.text)}
             busy={busy === option.id}
-            disabled={busy !== null || !all.length}
+            // The copy of everything also has the other two shelves.
+            disabled={busy !== null || (!all.length && option.id !== 'json')}
             onClick={() => void run(option)}
           />
         ))}

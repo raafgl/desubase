@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { Notice, NoticeType } from '../types';
+import type { Notice, NoticeAction, NoticeType } from '../types';
 
 let current: Notice | null = null;
 let timer = 0;
@@ -11,11 +11,11 @@ function show(notice: Notice | null) {
   listeners.forEach((listener) => listener());
 }
 
-/** Shows a short notice. Errors stay longer, since they usually need reading twice. */
-export function notify(message: string, type: NoticeType = 'success') {
+/** Shows a short notice. Errors and those with something to do stay longer, since they need reading twice. */
+export function notify(message: string, type: NoticeType = 'success', action?: NoticeAction) {
   clearTimeout(timer);
-  timer = window.setTimeout(() => show(null), type === 'error' ? 8000 : 3500);
-  show({ id: ++count, message, type });
+  if (!action?.stays) timer = window.setTimeout(() => show(null), type === 'error' || action ? 8000 : 3500);
+  show({ id: ++count, message, type, action });
 }
 
 export function dismissNotice() {

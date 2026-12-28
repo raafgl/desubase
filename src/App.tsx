@@ -28,7 +28,7 @@ import {
   savePending,
   usePending,
 } from './data/pending';
-import { useSyncState } from './data/sync';
+import { type SyncState, useSyncState } from './data/sync';
 import { usePersistentState } from './hooks/usePersistentState';
 import { useSection } from './hooks/useSection';
 import { useSmoothScroll } from './hooks/useSmoothScroll';
@@ -64,6 +64,7 @@ import {
 } from './lib/query';
 import { plain, uniqueSorted } from './lib/text';
 import { useMode } from './lib/theme';
+import { applyUpdate, useUpdateReady } from './lib/update';
 import { ViewContext } from './lib/view';
 import type {
   GridColumns,
@@ -109,7 +110,9 @@ const SyncModal = lazy(() => modals.sync().then((m) => ({ default: m.SyncModal }
 /** The modal on screen. `list` has the ids that "previous" and "next" go through. */
 type ModalState =
   | { name: 'detail' | 'edit' | 'delete' | 'replaceDraft'; id: string; list: string[]; fromDetail: boolean }
-  | { name: MenuModal | 'allUpToDate' };
+  | { name: MenuModal | 'allUpToDate' }
+  /** What was searched is going to the form, where there is another series already. */
+  | { name: 'replaceDraftWith'; title: string };
 
 /** Colour of the browser's own bars, taken from the side lanes. */
 const BROWSER_COLORS = {
@@ -131,6 +134,7 @@ export function App() {
   const boot = useBoot();
   const sync = useSyncState();
   const mode = useMode();
+  const updateReady = useUpdateReady();
 
   const [viewMode, setViewMode] = usePersistentState('manga_db_view_mode', parseViewMode);
   const [columns, setColumns] = usePersistentState('manga_db_grid_columns', parseColumns);
@@ -163,6 +167,26 @@ export function App() {
   useEffect(() => {
     if (boot.failed) notify(t('libraryFailed'), 'error');
   }, [boot.failed]);
+  useEffect(() => {
+    if (updateReady) notify(t('updateReady'), 'info', { label: t('update'), run: applyUpdate, stays: true });
+  }, [updateReady]);
+
+  /** What is wrong with the sync. It holds while another round tries again. */
+  const [syncProblem, setSyncProblem] = useState<SyncState['problem']>();
+  useEffect(() => {
+    if (sync.problem) setSyncProblem(sync.problem);
+    else if (sync.status !== 'syncing') setSyncProblem(undefined);
+  }, [sync.problem, sync.status]);
+  useEffect(() => {
+    if (!syncProblem) return;
+    notify(t(syncProblem === 'full' ? 'problemFull' : 'noticeSyncProblem'), 'error', {
+      label: t('check'),
+      run: () => {
+        setOpenRail(null);
+        setModal({ name: 'sync' });
+      },
+    });
+  }, [syncProblem]);
   useEffect(() => {
     // Fetches the modals in advance, so that opening one never waits for its code.
     const timer = setTimeout(() => Object.values(modals).forEach((load) => void load()), 2500);
@@ -274,9 +298,26 @@ export function App() {
       url ? pendingOf(other)?.url === url : sameTitle(other.title, values.title) && other.authors === values.authors
     )?.id;
   };
+  /** The one that has just left "Leyendo" or "Pendientes". Its sheet opens as soon as the collection has it. */
+  const [arrival, setArrival] = useState('');
+  useEffect(() => {
+    if (!arrival || !byId.has(arrival)) return;
+    setArrival('');
+    const ids = visibleIds.current;
+    // The filters may leave it out.
+    setModal({ name: 'detail', id: arrival, list: ids.includes(arrival) ? ids : [arrival], fromDetail: false });
+  }, [arrival, byId]);
+
   const add = async (values: FormValues) => {
     const { shelf: target } = values;
-    if (target === 'read') return save(mangaOf(values), values.pendingId || sameSeries(values));
+    if (target === 'read') {
+      const id = await save(mangaOf(values), values.pendingId || sameSeries(values));
+      if (!id) return false;
+      setShelf('read');
+      setPage(1);
+      if (values.pendingId) setArrival(id);
+      return true;
+    }
     try {
       await savePending(pendingInputOf(values), target, sameSeries(values));
       const name = values.title.trim();
@@ -299,7 +340,7 @@ export function App() {
   };
   const saveEdit = async (values: FormValues) => {
     if (!manga) return false;
-    if (values.shelf === 'read') return save({ ...mangaOf(values), id: manga.id });
+    if (values.shelf === 'read') return !!(await save({ ...mangaOf(values), id: manga.id }));
     const input = pendingInputOf(values);
     // The catalogue keeps giving its cover while it is not replaced.
     const isNew = values.coverImage !== editing.current?.coverImage;
@@ -314,17 +355,17 @@ export function App() {
     }
   };
 
+  /** Returns its id, or nothing when it could not be saved. */
   const save = async (input: MangaInput, pendingId = '') => {
     try {
       const { id } = await saveManga(input);
       if (pendingId)
         await markRead(pendingId, id).catch((error) => console.error('[desubase] Not marked as read', error));
       notify(t('noticeSaved', { name: input.title }));
-      return true;
+      return id;
     } catch (error) {
       console.error('[desubase] Saving failed', error);
       notify(t('noticeSaveError'), 'error');
-      return false;
     }
   };
   const remove = async (target: Manga) => {
@@ -400,6 +441,17 @@ export function App() {
   const changeView = (next: MainView) => {
     setOpenRail(null);
     go(next);
+  };
+  /** From a search without results to the form, with the title written. */
+  const startAdding = (title: string) => {
+    if (title) keepDraft({ ...emptyForm(), shelf, title });
+    setModal(null);
+    go('add');
+  };
+  const askToAdd = (title: string) => {
+    if (title && hasDraft() && !sameTitle(readDraft().title, title)) setModal({ name: 'replaceDraftWith', title });
+    else if (hasDraft()) go('add');
+    else startAdding(title);
   };
   const showAuthor = (author: string) => {
     setModal(null);
@@ -517,7 +569,7 @@ export function App() {
           columns={columns}
           memory={searchMemory}
           onOpen={openFromSearch}
-          onAdd={() => go('add')}
+          onAdd={askToAdd}
         />
       );
     }
@@ -552,6 +604,13 @@ export function App() {
     );
   };
 
+  /** The form only holds one series at a time. */
+  const renderReplaceDraft = (onConfirm: () => void, onCancel: () => void) => (
+    <ConfirmModal title={t('replaceDraftTitle')} confirmLabel={t('goOn')} onCancel={onCancel} onConfirm={onConfirm}>
+      <p className="ds-p">{t('replaceDraftText', { name: readDraft().title.trim() || t('replaceDraftUntitled') })}</p>
+    </ConfirmModal>
+  );
+
   const renderModal = () => {
     if (!modal) return null;
     if ('id' in modal) {
@@ -577,17 +636,9 @@ export function App() {
       }
       const unread = pendingOf(manga) && (manga as PendingManga);
       if (unread && modal.name === 'replaceDraft') {
-        return (
-          <ConfirmModal
-            title={t('replaceDraftTitle')}
-            confirmLabel={t('goOn')}
-            onCancel={() => setModal({ ...modal, name: 'detail' })}
-            onConfirm={() => void startReading(unread)}
-          >
-            <p className="ds-p">
-              {t('replaceDraftText', { name: readDraft().title.trim() || t('replaceDraftUntitled') })}
-            </p>
-          </ConfirmModal>
+        return renderReplaceDraft(
+          () => void startReading(unread),
+          () => setModal({ ...modal, name: 'detail' })
         );
       }
       if (unread?.progress) {
@@ -636,6 +687,8 @@ export function App() {
       }
     }
     switch (modal.name) {
+      case 'replaceDraftWith':
+        return renderReplaceDraft(() => startAdding(modal.title), closeModal);
       case 'allUpToDate':
         return (
           <ConfirmModal
@@ -724,6 +777,7 @@ export function App() {
           onItemsPerPage={changePerPage}
           sync={sync}
           lastChange={lastChange}
+          updateReady={updateReady}
           onOpenModal={(name) => setModal({ name })}
         />
         <div className="flex-1 flex flex-col min-h-screen lg:pl-[72px] lg:pr-[72px]">
@@ -731,6 +785,7 @@ export function App() {
             filtered={!isDefault}
             viewMode={viewMode}
             onViewModeChange={setViewMode}
+            alert={syncProblem ? t('syncProblem') : updateReady ? t('updateReady') : undefined}
             onHome={() => {
               setPage(1);
               go('database', { fromTop: true });

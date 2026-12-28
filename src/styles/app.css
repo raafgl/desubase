@@ -85,6 +85,13 @@ select option {
   background: var(--fg);
   color: var(--on-fg);
 }
+/* Something in the menu needs looking at. The same mark as a sync problem in it. */
+.ds-top__alert {
+  width: 9px;
+  height: 9px;
+  background: var(--fg);
+  transform: rotate(45deg);
+}
 .ds-top__logo {
   padding: 11px 8px;
   cursor: pointer;
@@ -278,6 +285,14 @@ select option {
   height: 44px;
   flex: none;
   cursor: pointer;
+}
+.ds-notice .ds-notice__do {
+  width: auto;
+  padding: 0 10px;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 @media (max-width: 1023px) {
   /* Below the header, away from the floating bar and the footers of the modals. */

@@ -1,10 +1,11 @@
 import { saveFile } from '../lib/download';
 import { formatAuthors, plain, sameTitle } from '../lib/text';
-import { DEMOGRAPHIES, type Manga } from '../types';
+import { DEMOGRAPHIES, type Manga, type OwnSeries, type PendingSeries } from '../types';
 import { addMangas, newId, replaceCollection } from './collection';
-import { inlineCover, internalizeCover } from './covers';
-import { db } from './db';
-import { takeSnapshot } from './snapshots';
+import { countMissingCovers, inlineCover, internalizeCover } from './covers';
+import { db, type PendingMark } from './db';
+import { addDecisions, restoreDecisions } from './restore';
+import { type Decisions, readDecisions, takeSnapshot } from './snapshots';
 
 export type FileFormat = 'xlsx' | 'csv' | 'json';
 const FILE_NAME = 'Desubase';
@@ -105,6 +106,37 @@ async function buildTable(mangas: Manga[], language: 'es' | 'en') {
   return { xlsx, sheet };
 }
 
+/** The JSON file with the three shelves. The one with only some series read is a plain list. */
+interface FullCopy extends Decisions {
+  app: 'Desubase';
+  version: 1;
+  mangas: Manga[];
+  /** The lists, for a device that has no store to take them from. Their covers stay in the store. */
+  pending: PendingSeries[];
+  reading: PendingSeries[];
+}
+
+const withCover = async <T extends { coverImage?: string }>(series: T): Promise<T> =>
+  series.coverImage ? { ...series, coverImage: await inlineCover(series.coverImage) } : series;
+
+const selfContained = (mangas: Manga[]) =>
+  Promise.all(mangas.map(({ rev: _rev, ...manga }) => withCover<Manga>(manga)));
+
+async function buildFullCopy(mangas: Manga[]): Promise<Blob> {
+  const { marks, own } = await readDecisions();
+  const copy: FullCopy = {
+    app: 'Desubase',
+    version: 1,
+    mangas: await selfContained(mangas),
+    marks,
+    // The key of a cover only holds for the store it was given by.
+    own: await Promise.all(own.map(({ coverKey: _key, ...series }) => withCover<OwnSeries>(series))),
+    pending: await db.pending.toArray(),
+    reading: await db.reading.toArray(),
+  };
+  return new Blob([JSON.stringify(copy, null, 2)], { type: 'application/json' });
+}
+
 const BUILDERS: Record<FileFormat, (mangas: Manga[], language: 'es' | 'en') => Promise<Blob>> = {
   async xlsx(mangas, language) {
     const { xlsx, sheet } = await buildTable(mangas, language);
@@ -120,17 +152,17 @@ const BUILDERS: Record<FileFormat, (mangas: Manga[], language: 'es' | 'en') => P
     return new Blob(['\ufeff', xlsx.utils.sheet_to_csv(sheet)], { type: 'text/csv;charset=utf-8' });
   },
   async json(mangas) {
-    const full = await Promise.all(
-      mangas.map(async ({ rev: _rev, ...manga }) => ({ ...manga, coverImage: await inlineCover(manga.coverImage) }))
-    );
-    return new Blob([JSON.stringify(full, null, 2)], { type: 'application/json' });
+    return new Blob([JSON.stringify(await selfContained(mangas), null, 2)], { type: 'application/json' });
   },
 };
 
-/** Returns the file name and whether it was saved. */
-export async function exportFile(format: FileFormat, mangas: Manga[], language: 'es' | 'en') {
+/** Returns the file name, whether it was saved and how many covers it lacks. `whole`: every shelf, in the format that has room for them. */
+export async function exportFile(format: FileFormat, mangas: Manga[], language: 'es' | 'en', whole: boolean) {
   const name = `${FILE_NAME}-${new Date().toLocaleDateString('sv')}.${format}`;
-  return { name, saved: await saveFile(name, await BUILDERS[format](mangas, language)) };
+  const file = whole && format === 'json' ? buildFullCopy(mangas) : BUILDERS[format](mangas, language);
+  // On a new device some may still be on their way.
+  const missingCovers = format === 'json' ? await countMissingCovers(mangas) : 0;
+  return { name, saved: await saveFile(name, await file), missingCovers };
 }
 
 /* ------------------------------------------------------------------ */
@@ -213,14 +245,29 @@ function decodeText(buffer: ArrayBuffer) {
   }
 }
 
-async function readRows(file: File): Promise<RawSeries[]> {
+type Shelves = Pick<FullCopy, 'marks' | 'own' | 'pending' | 'reading'>;
+
+const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object';
+const itemsWithId = <T extends { id: string }>(value: unknown) =>
+  (Array.isArray(value) ? value : []).filter((item): item is T => isObject(item) && typeof item.id === 'string');
+const MARK_STATES: PendingMark['state'][] = ['read', 'dropped', 'pending', 'reading'];
+
+const shelvesOf = (copy: Record<string, unknown>): Shelves => ({
+  marks: itemsWithId<PendingMark>(copy.marks).filter(({ state }) => MARK_STATES.includes(state)),
+  own: itemsWithId<OwnSeries>(copy.own),
+  pending: itemsWithId<PendingSeries>(copy.pending),
+  reading: itemsWithId<PendingSeries>(copy.reading),
+});
+
+async function readRows(file: File): Promise<{ rows: RawSeries[]; shelves?: Shelves }> {
   const buffer = await file.arrayBuffer();
   if (!buffer.byteLength) throw new ImportError('empty');
   const extension = file.name.split('.').pop()?.toLowerCase();
   if (extension === 'json') {
     const parsed: unknown = JSON.parse(decodeText(buffer));
-    if (!Array.isArray(parsed)) throw new ImportError('notSeries');
-    return parsed.filter((row): row is RawSeries => !!row && typeof row === 'object');
+    const list = isObject(parsed) && 'mangas' in parsed ? parsed.mangas : parsed;
+    if (!Array.isArray(list)) throw new ImportError('notSeries');
+    return { rows: list.filter(isObject), shelves: list === parsed ? undefined : shelvesOf(parsed as RawSeries) };
   }
   const xlsx = await import('xlsx');
   const book =
@@ -228,7 +275,7 @@ async function readRows(file: File): Promise<RawSeries[]> {
       ? xlsx.read(decodeText(buffer), { type: 'string', raw: true })
       : xlsx.read(buffer, { type: 'array' });
   const sheet = book.Sheets[book.SheetNames[0]];
-  return sheet ? xlsx.utils.sheet_to_json<RawSeries>(sheet) : [];
+  return { rows: sheet ? xlsx.utils.sheet_to_json<RawSeries>(sheet) : [] };
 }
 
 export interface ImportPlan {
@@ -240,17 +287,42 @@ export interface ImportPlan {
   known: number;
   /** Series of the collection that are not in the file. */
   absent: number;
+  /** "Leyendo" and "Pendientes", when the file is a copy of everything. */
+  shelves?: Shelves;
+  /** How many series of those shelves have something decided in the file and nothing here. */
+  undecided: number;
+}
+
+async function countUndecided({ marks, own }: Shelves) {
+  const [knownMarks, knownOwn] = await Promise.all([
+    db.pendingMarks.toCollection().primaryKeys(),
+    db.own.toCollection().primaryKeys(),
+  ]);
+  const isNew = (known: unknown[]) => {
+    const here = new Set(known);
+    return ({ id }: { id: string }) => !here.has(id);
+  };
+  return new Set([...marks.filter(isNew(knownMarks)), ...own.filter(isNew(knownOwn))].map(({ id }) => id)).size;
+}
+
+/** The store brings its own lists. The ones of the file are for a device that has none. */
+async function fillLists({ pending, reading }: Shelves) {
+  await db.transaction('rw', db.pending, db.reading, async () => {
+    if (!(await db.pending.count())) await db.pending.bulkPut(pending);
+    if (!(await db.reading.count())) await db.reading.bulkPut(reading);
+  });
 }
 
 /** Reads a file and compares it with the collection. Nothing is saved yet. */
 export async function planImport(file: File): Promise<ImportPlan> {
   let rows: RawSeries[];
+  let shelves: Shelves | undefined;
   try {
-    rows = await readRows(file);
+    ({ rows, shelves } = await readRows(file));
   } catch (error) {
     throw error instanceof ImportError ? error : new ImportError('unreadable');
   }
-  if (!rows.length) throw new ImportError('empty');
+  if (!rows.length && !shelves) throw new ImportError('empty');
 
   const current = await db.mangas.toArray();
   const byId = new Map(current.map((manga) => [manga.id, manga]));
@@ -258,10 +330,13 @@ export async function planImport(file: File): Promise<ImportPlan> {
   const used = new Set<string>();
   const series: Manga[] = [];
   const added: Manga[] = [];
+  /** The id of each series in the file → the one it has here. */
+  const ids = new Map<string, string>();
 
   for (const row of rows) {
     const manga = toManga(renameKeys(row));
     if (!manga) continue;
+    const idInFile = manga.id;
     const existing =
       byId.get(manga.id) ??
       current.find(
@@ -280,10 +355,25 @@ export async function planImport(file: File): Promise<ImportPlan> {
       series.push(manga);
       added.push(manga);
     }
-    used.add(series[series.length - 1].id);
+    const { id } = series[series.length - 1];
+    used.add(id);
+    ids.set(idInFile, id);
   }
-  if (!series.length) throw new ImportError('notSeries');
-  return { fileName: file.name, series, added, known: matched.size, absent: current.length - matched.size };
+  if (!series.length && !shelves) throw new ImportError('notSeries');
+  if (shelves) {
+    shelves.marks = shelves.marks.map((mark) =>
+      mark.series ? { ...mark, series: ids.get(mark.series) ?? mark.series } : mark
+    );
+  }
+  return {
+    fileName: file.name,
+    series,
+    added,
+    known: matched.size,
+    absent: current.length - matched.size,
+    shelves,
+    undecided: shelves ? await countUndecided(shelves) : 0,
+  };
 }
 
 /** `add` keeps the collection and adds what is new; `replace` leaves only what the file has. */
@@ -293,8 +383,18 @@ export async function applyImport(plan: ImportPlan, mode: 'add' | 'replace') {
   for (const manga of incoming) {
     ready.push({ ...manga, coverImage: await internalizeCover(manga.coverImage).catch(() => '') });
   }
+  const { shelves } = plan;
+  if (shelves) {
+    for (const own of shelves.own) own.coverImage = await internalizeCover(own.coverImage).catch(() => '');
+  }
   await takeSnapshot('import');
-  if (mode === 'add') await addMangas(ready);
-  else await replaceCollection(ready);
+  // All or nothing.
+  await db.transaction('rw', [db.mangas, db.tombstones, db.pendingMarks, db.own, db.pending, db.reading], async () => {
+    if (mode === 'add') await addMangas(ready);
+    else await replaceCollection(ready);
+    if (!shelves) return;
+    await fillLists(shelves);
+    await (mode === 'add' ? addDecisions(shelves) : restoreDecisions(shelves));
+  });
   return ready.length;
 }

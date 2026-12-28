@@ -97,6 +97,12 @@ export async function internalizeCover(coverImage: string | undefined) {
   return blob.size > 400_000 ? storeUploadedCover(blob).catch(() => storeCover(blob)) : storeCover(blob);
 }
 
+/** Covers that these series mention and have not been downloaded here yet. */
+export async function countMissingCovers(mangas: Pick<Manga, 'coverImage'>[]) {
+  const hashes = mangas.map((manga) => coverHash(manga.coverImage)).filter((hash) => hash !== null);
+  return (await db.covers.bulkGet(hashes)).filter((cover) => !cover).length;
+}
+
 /** The opposite: a self-contained data URL, for exported files. */
 export async function inlineCover(coverImage: string) {
   const hash = coverHash(coverImage);
@@ -155,9 +161,10 @@ export async function moveInlineCovers() {
   for (const fileName of (await db.backups.toCollection().primaryKeys()) as string[]) {
     const snapshot = await db.backups.get(fileName);
     if (!snapshot?.data.includes('"data:image/')) continue;
-    const series: Manga[] = JSON.parse(snapshot.data);
-    for (const manga of series) manga.coverImage = await internalizeCover(manga.coverImage);
-    const data = JSON.stringify(series);
+    const saved: Manga[] | { mangas: Manga[] } = JSON.parse(snapshot.data);
+    for (const manga of Array.isArray(saved) ? saved : saved.mangas)
+      manga.coverImage = await internalizeCover(manga.coverImage);
+    const data = JSON.stringify(saved);
     await db.backups.update(fileName, { data, sizeBytes: data.length } satisfies Partial<SnapshotRecord>);
   }
 }

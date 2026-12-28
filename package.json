@@ -12,7 +12,9 @@
     "start": "vite preview --port 3000 --host 0.0.0.0",
     "clean": "rimraf dist",
     "lint": "tsc --noEmit",
-    "format": "prettier --write src"
+    "format": "prettier --write src tests",
+    "format:check": "prettier --check src tests",
+    "test": "playwright test"
   },
   "dependencies": {
     "dexie": "^4.4.4",
@@ -25,6 +27,7 @@
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
+    "@playwright/test": "^1.63.0",
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
