@@ -264,7 +264,8 @@ select option {
   align-items: center;
   gap: 14px;
   min-width: 280px;
-  max-width: 440px;
+  /* On a computer, what is left beside the floating bar. */
+  max-width: 352px;
   padding: 6px 6px 6px 20px;
   border: 1px solid var(--fg);
   color: var(--fg);
@@ -304,6 +305,7 @@ select option {
   }
   .ds-notice {
     margin: 0 auto;
+    max-width: 440px;
   }
 }
 
