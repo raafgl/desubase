@@ -29,6 +29,7 @@ import {
   Database,
   Download,
   ExternalLink,
+  Eye,
   FileCode,
   FileSpreadsheet,
   FileText,
@@ -54,6 +55,7 @@ import {
   RotateCcw,
   Save,
   Search,
+  Settings,
   SlidersHorizontal,
   Star,
   Tags,
@@ -72,6 +74,8 @@ import {
 } from 'lucide-react';
 
 const ICONS = {
+  eye: Eye,
+  settings: Settings,
   activity: Activity,
   archive: Archive,
   'arrow-down': ArrowDown,

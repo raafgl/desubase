@@ -1,25 +1,11 @@
 import type { KeyboardEvent, ReactNode } from 'react';
 import { Icon, type IconName } from './Icon';
 
-/** Numbered heading of a group: "01 .Preferences". */
-export const GroupHead = ({
-  n,
-  icon,
-  aside,
-  children,
-}: {
-  n: number;
-  icon: IconName;
-  aside?: ReactNode;
-  children: ReactNode;
-}) => (
+/** Heading of a group: a large icon that says what it is about, and its name. */
+export const GroupHead = ({ icon, aside, children }: { icon: IconName; aside?: ReactNode; children: ReactNode }) => (
   <div className="ds-gh">
-    <b aria-hidden="true">{String(n).padStart(2, '0')}</b>
-    <Icon name={icon} size={16} />
-    <h3>
-      <span aria-hidden="true">.</span>
-      {children}
-    </h3>
+    <Icon name={icon} size={28} />
+    <h3>{children}</h3>
     {aside && <span className="ds-gh__a">{aside}</span>}
   </div>
 );

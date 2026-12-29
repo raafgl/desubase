@@ -27,10 +27,12 @@ interface SectionBandProps {
   /** Read instead of the figure when it is only a number, such as "01". */
   spokenLabel?: string;
   actions?: ReactNode;
+  /** A cell between the caption and the actions. */
+  slot?: ReactNode;
   topLine?: boolean;
 }
 
-export function SectionBand({ label, caption, count, spokenLabel, actions, topLine = false }: SectionBandProps) {
+export function SectionBand({ label, caption, count, spokenLabel, slot, actions, topLine = false }: SectionBandProps) {
   const text = /^\d$/.test(label) ? label.padStart(2, '0') : label;
   const isFigure = FIGURE.test(text);
   return (
@@ -65,6 +67,7 @@ export function SectionBand({ label, caption, count, spokenLabel, actions, topLi
           ))}
         </div>
       )}
+      {slot && <div className="section-band__slot">{slot}</div>}
       {actions && (
         <motion.div className="section-band__actions" {...actionsMotion}>
           {actions}

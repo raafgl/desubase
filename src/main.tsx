@@ -9,6 +9,7 @@ import { watchForUpdates } from './lib/update';
 import './styles/fonts.css';
 import './styles/base.css';
 import './styles/app.css';
+import './styles/form.css';
 
 // The app says where each section is left, also when a modal is closed with Back.
 window.history.scrollRestoration = 'manual';

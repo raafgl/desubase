@@ -1,0 +1,532 @@
+/*
+ * The form of "Add" and of "Edit". The three shelves share the same four
+ * columns and the same rows, so nothing moves when changing from one to another.
+ * It is measured by its own width: the dialog of "Edit" is narrower than the page.
+ */
+.ds-formbox {
+  container: form / inline-size;
+  color: var(--fg);
+}
+.ds-form {
+  --cover-w: 288px;
+  --pad: 24px;
+  --value: 24px;
+  border-bottom: 1px solid var(--fg);
+  display: grid;
+  grid-template-columns: var(--cover-w) minmax(0, 1fr);
+}
+.ds-form__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(104px, auto)) minmax(136px, auto);
+  min-width: 0;
+}
+
+/* ---- a field: its name, and what it says right under it ---- */
+.ds-f {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px var(--pad);
+  border-right: 1px solid var(--fg);
+  border-bottom: 1px solid var(--fg);
+}
+.ds-f > label,
+.ds-f__head label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 20px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.ds-f :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: var(--value);
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+}
+.ds-f :is(input, select, textarea):focus-visible {
+  outline: none;
+}
+.ds-f:focus-within,
+.ds-f.is-wrong {
+  box-shadow: inset 0 -3px 0 var(--fg);
+}
+.ds-f .ds-hint {
+  margin-top: 0;
+}
+.ds-f--full,
+.ds-f--half {
+  grid-column: span 4;
+}
+.ds-f--half {
+  grid-column: span 2;
+}
+.ds-f--end {
+  border-right: 0;
+}
+.ds-f--last {
+  justify-content: flex-start;
+  padding-block: 22px 16px;
+  border-bottom: 0;
+}
+.ds-f--title input {
+  min-height: 52px;
+  font-size: 44px;
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+}
+.ds-f--notes textarea {
+  flex: 1;
+  resize: none;
+  font-size: 18px;
+  line-height: 1.5;
+  letter-spacing: 0;
+  field-sizing: content;
+}
+
+/* What opens or changes the value goes at the end of its line. */
+.ds-names,
+.ds-year,
+.ds-pickone {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.ds-pickone {
+  position: relative;
+}
+.ds-pickone select {
+  padding-right: 28px;
+}
+.ds-pickone .ds-i {
+  position: absolute;
+  right: 0;
+  pointer-events: none;
+}
+.ds-names > input,
+.ds-names__all,
+.ds-year > input {
+  flex: 1;
+  min-width: 0;
+}
+.ds-names .ds-step,
+.ds-year .ds-step:last-child {
+  margin-right: -6px;
+}
+.ds-names__all {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  cursor: text;
+}
+.ds-names__all input {
+  flex: 1 1 64px;
+}
+/* So that it does not take another line of its own. */
+.ds-names__all:has(.ds-name) input {
+  flex-basis: 16px;
+}
+.ds-name {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 36px;
+  font-size: var(--value);
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+.ds-name button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  cursor: pointer;
+}
+/* There may be seven or eight. */
+.ds-f--genres .ds-name {
+  min-height: 30px;
+  font-size: 18px;
+}
+.ds-f--genres .ds-names:has(.ds-name) input {
+  min-height: 30px;
+  font-size: 18px;
+}
+
+/* ---- the link that fills in the rest ---- */
+.ds-f__head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+.ds-f__head > div {
+  min-width: 0;
+  margin-left: auto;
+}
+/* A pasted link is looked up on its own: the button needs no more than its icon. */
+.ds-step:disabled {
+  opacity: 0.4;
+}
+.ds-link-row .ds-step {
+  margin-right: -6px;
+}
+.ds-f__head .ds-hint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ds-link-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.ds-f--link input {
+  font-size: 20px;
+}
+.section-band__slot .ds-link-row {
+  gap: 8px;
+}
+.section-band__slot input {
+  font-size: 17px !important;
+}
+/* On a wide screen it goes in the band, from a line of the fields on. */
+.section-band__slot {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--form-line) - var(--gutter));
+  right: 252px;
+  display: grid;
+}
+.section-band__slot .ds-f {
+  --pad: 24px;
+  /* Its line is the one of the buttons beside it. */
+  padding-right: 16px;
+  justify-content: flex-end;
+  padding-bottom: 14px;
+  border-bottom: 0;
+  border-left: 1px solid var(--fg);
+}
+
+/* ---- the cover fills its cell ---- */
+.ds-form__cover {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-right: 1px solid var(--fg);
+}
+.ds-form__img {
+  position: relative;
+  flex: none;
+  aspect-ratio: 2/3;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+}
+.ds-form__img img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ds-form__img.is-dropping {
+  outline: 3px solid var(--fg);
+  outline-offset: -3px;
+}
+.ds-upload {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 16px;
+  text-align: center;
+  cursor: pointer;
+}
+.ds-upload b {
+  margin-top: 8px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.ds-upload span {
+  font-size: 15px;
+  line-height: 1.4;
+}
+.ds-form__acts {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  border-block: 1px solid var(--fg);
+}
+.ds-form__acts button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 56px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ds-form__acts button + button {
+  border-left: 1px solid var(--fg);
+}
+.ds-form__url {
+  padding: 12px var(--pad);
+  border-bottom: 1px solid var(--fg);
+}
+.ds-form__url input {
+  width: 100%;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 16px;
+}
+
+/* ---- "Add" with room for everything: from the band to the floating bar ---- */
+@media (min-width: 1280px) {
+  .ds-view--add {
+    --band: 137px;
+    --above: 72px;
+    --form-h: clamp(372px, calc(100svh - var(--above) - var(--band) - 112px), 760px);
+    --form-cover: clamp(264px, calc((var(--form-h) - 58px) * 0.6667), 440px);
+    --form-line: calc(var(--form-cover) + (100% + 2 * var(--gutter) - var(--form-cover)) / 4);
+  }
+  .ds-view--add:has(.ds-shelves) {
+    --above: 144px;
+  }
+  .ds-view--add .ds-form {
+    --cover-w: var(--form-cover);
+    --value: clamp(22px, 2.7svh, 28px);
+    min-height: var(--form-h);
+  }
+  .ds-view--add .ds-form__grid {
+    --row: calc(var(--form-h) / 4.35);
+    grid-template-rows: repeat(3, minmax(var(--row), auto)) minmax(calc(var(--row) * 1.35), auto);
+  }
+  .ds-view--add .ds-form__img {
+    flex: 1;
+    aspect-ratio: auto;
+  }
+  .ds-view--add .ds-form__cover > :last-child {
+    border-bottom: 0;
+  }
+  .ds-view--add .ds-f--title input {
+    font-size: clamp(36px, 5.4svh, 56px);
+  }
+}
+@media (min-width: 1280px) and (max-height: 820px) {
+  .ds-view--add {
+    --band: 89px;
+  }
+  .ds-view--add .section-band {
+    --band-h: 88px;
+    --band-f: 156px;
+  }
+  .ds-view--add .ds-f {
+    gap: 2px;
+    padding-block: 8px;
+  }
+  .ds-view--add .ds-f--genres .ds-name {
+    min-height: 26px;
+    font-size: 17px;
+  }
+  .ds-view--add .ds-f--genres .ds-names:has(.ds-name) input {
+    min-height: 26px;
+  }
+  .ds-view--add .ds-f--genres .ds-name button {
+    height: 26px;
+  }
+  .ds-view--add .ds-f--last {
+    padding-top: 14px;
+  }
+  .ds-view--add .ds-f--title input {
+    min-height: 44px;
+  }
+}
+
+/* The dialog of "Edit". */
+@container form (max-width: 1099px) {
+  .ds-form {
+    --pad: 20px;
+    --value: 22px;
+  }
+}
+
+/* ---- two columns: a tablet ---- */
+@container form (max-width: 959px) {
+  .ds-form {
+    --cover-w: 264px;
+    --pad: 20px;
+    --value: 20px;
+  }
+  .ds-form__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: none;
+    grid-auto-rows: minmax(88px, auto);
+  }
+  /* From the top, so that the names of a row stay in line when one value takes two lines. */
+  .ds-f {
+    justify-content: flex-start;
+    padding-block: 13px 10px;
+  }
+  .ds-f--last {
+    padding-block: 14px 12px;
+  }
+  .ds-f--full {
+    grid-column: span 2;
+  }
+  .ds-f--half:not(.ds-f--last) {
+    grid-column: span 1;
+  }
+  .ds-f--second {
+    border-right: 0;
+  }
+  .ds-f--license {
+    border-bottom: 1px solid var(--fg);
+  }
+  .ds-f--title input {
+    min-height: 46px;
+    font-size: 36px;
+  }
+}
+
+/* ---- a phone: what fills in the rest first, then the cover ---- */
+@container form (max-width: 639px) {
+  .ds-form {
+    --pad: 16px;
+    --value: 20px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ds-form__grid {
+    grid-auto-rows: minmax(92px, auto);
+  }
+  .ds-form > .ds-f--link {
+    grid-column: auto;
+    min-height: 92px;
+    border-right: 0;
+  }
+  .ds-f--half:not(.ds-f--last) {
+    grid-column: span 2;
+    border-right: 0;
+  }
+  .ds-f :is(input, select),
+  .ds-name {
+    min-height: 40px;
+  }
+  .ds-f--title input {
+    min-height: 44px;
+    font-size: 30px;
+  }
+  .ds-f--link input {
+    font-size: 18px;
+  }
+  .ds-form__cover {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-right: 0;
+  }
+  .ds-form__cover.has-cover {
+    grid-template-columns: 128px 1fr;
+  }
+  .ds-form__img {
+    border-right: 1px solid var(--fg);
+    border-bottom: 1px solid var(--fg);
+  }
+  .ds-form__cover:not(.has-cover) .ds-form__img {
+    aspect-ratio: auto;
+    min-height: 72px;
+  }
+  .ds-upload {
+    flex-direction: row;
+    gap: 10px;
+    padding: 8px;
+  }
+  .ds-upload b {
+    margin: 0;
+    font-size: 15px;
+  }
+  .ds-upload span {
+    display: none;
+  }
+  .ds-form__acts {
+    grid-auto-flow: row;
+    border-top: 0;
+  }
+  .ds-form__acts button {
+    font-size: 15px;
+  }
+  .has-cover .ds-form__acts button {
+    justify-content: flex-start;
+    padding-inline: var(--pad);
+  }
+  .ds-form__acts button + button {
+    border-left: 0;
+    border-top: 1px solid var(--fg);
+  }
+  .ds-form__url {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---- heading of a group: what it is about, at a glance ---- */
+.ds-gh {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 24px 10px;
+  color: var(--fg);
+}
+.ds-gh > svg {
+  flex: none;
+}
+.ds-gh h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.ds-gh__a {
+  margin-left: auto;
+  font: 400 14px/1.2 var(--font-mono);
+}
+/* The names of the group and of its rows start at the same point. */
+.ds-rail .ds-gh {
+  gap: 8px;
+}
+.ds-rail .ds-gh > svg {
+  margin-left: -2px;
+}
+.ds-body .ds-gh {
+  padding-inline: 32px;
+}
+@media (max-width: 767px) {
+  .ds-body .ds-gh {
+    padding-inline: 20px;
+  }
+}

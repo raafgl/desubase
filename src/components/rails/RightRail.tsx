@@ -135,9 +135,7 @@ export function RightRail({
       }
     >
       <section className="ds-g">
-        <GroupHead n={1} icon="sliders">
-          {t('preferences')}
-        </GroupHead>
+        <GroupHead icon="settings">{t('preferences')}</GroupHead>
         <OptionRow
           icon="contrast"
           label={t('theme')}
@@ -164,21 +162,17 @@ export function RightRail({
         />
       </section>
       <section className="ds-g">
-        <GroupHead n={2} icon="database">
-          {t('data')}
-        </GroupHead>
+        <GroupHead icon="database">{t('data')}</GroupHead>
         {updateReady && <ActionRow icon="refresh" label={t('updateApp')} onClick={applyUpdate} />}
         <ActionRow icon="cloud" label={t('sync')} onClick={() => onOpenModal('sync')} />
         <ActionRow icon="download" label={t('exportData')} onClick={() => onOpenModal('export')} />
         <ActionRow icon="upload" label={t('importData')} onClick={() => onOpenModal('import')} />
-        <ActionRow icon="database" label={t('backups')} onClick={() => onOpenModal('backups')} />
+        <ActionRow icon="save" label={t('backups')} onClick={() => onOpenModal('backups')} />
         <ActionRow icon="wand" label={t('maintenance')} onClick={() => onOpenModal('maintenance')} />
         <ActionRow icon="chart" label={t('statistics')} onClick={() => onOpenModal('statistics')} />
       </section>
       <section className="ds-g ds-g--end">
-        <GroupHead n={3} icon="warning">
-          {t('dangerZone')}
-        </GroupHead>
+        <GroupHead icon="warning">{t('dangerZone')}</GroupHead>
         <ActionRow icon="trash" label={t('deleteRead')} onClick={() => onOpenModal('deleteAll')} />
       </section>
     </Rail>

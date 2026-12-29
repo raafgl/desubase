@@ -126,9 +126,7 @@ export function LeftRail({
     >
       {choosesColumns && (
         <section className="ds-g">
-          <GroupHead n={1} icon="grid">
-            {t('view')}
-          </GroupHead>
+          <GroupHead icon="eye">{t('view')}</GroupHead>
           <OptionRow
             icon="columns"
             label={t('columns')}
@@ -139,9 +137,7 @@ export function LeftRail({
         </section>
       )}
       <section className="ds-g">
-        <GroupHead n={choosesColumns ? 2 : 1} icon={onlySorts ? 'sort' : 'sliders'}>
-          {t(onlySorts ? 'sort' : 'filtersAndSort')}
-        </GroupHead>
+        <GroupHead icon={onlySorts ? 'sort' : 'sliders'}>{t(onlySorts ? 'sort' : 'filtersAndSort')}</GroupHead>
         {children}
       </section>
     </Rail>

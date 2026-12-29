@@ -35,7 +35,6 @@ html[data-mode='dark'] [data-view] {
 }
 /* Labels: one size, one weight, everywhere. */
 :is(.ds-top__btn, .ds-rail__lab, .ds-index h2, .ds-opt, .ds-quiet, .ds-lab, .ds-label, .ds-head h2),
-.ds-f > label,
 .ds-range label,
 .ds-step-row label {
   font-size: 12px;
@@ -987,63 +986,7 @@ section .series-grid-container {
   }
 }
 
-/* ---- form ---- */
-.ds-f :is(input, select, textarea) {
-  width: 100%;
-  min-width: 0;
-  color: inherit;
-}
-.ds-f--notes textarea {
-  resize: none;
-  field-sizing: content;
-}
-.ds-f.is-wrong {
-  box-shadow: inset 0 -3px 0 var(--fg);
-}
-.ds-f .ds-hint {
-  margin-top: 0;
-}
-/* The arrow stays beside the value when a message appears under it. */
-.ds-f.is-wrong:is(.ds-f--score, .ds-f--demography)::after {
-  bottom: 48px;
-}
-.ds-names,
-.ds-year {
-  display: flex;
-  align-items: center;
-}
-.ds-names > input,
-.ds-names__all,
-.ds-year > input {
-  flex: 1;
-  min-width: 0;
-}
-.ds-names__all {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-  cursor: text;
-}
-.ds-names__all input {
-  flex: 1 1 64px;
-}
-.ds-name {
-  display: inline-flex;
-  align-items: center;
-  min-width: 0;
-  font-size: 24px;
-  letter-spacing: -0.02em;
-}
-.ds-name button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  flex: none;
-  cursor: pointer;
-}
+/* ---- suggestions of a field ---- */
 .ds-step {
   flex: none;
 }
@@ -1076,50 +1019,7 @@ section .series-grid-container {
 .ds-suggest .ds-suggest__none {
   cursor: default;
 }
-.ds-form__img.is-dropping {
-  outline: 3px solid var(--fg);
-  outline-offset: -3px;
-}
-.ds-upload {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
-  height: 100%;
-  padding: 12px;
-  text-align: center;
-  cursor: pointer;
-}
-.ds-upload b {
-  margin-top: 6px;
-  font-size: 14px;
-}
-.ds-upload span {
-  font-size: 13px;
-  line-height: 1.4;
-}
-.ds-form__acts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 16px;
-}
-.ds-form__acts button {
-  min-height: 36px;
-  font-size: 13px;
-  font-weight: 600;
-}
 @media (max-width: 767px) {
-  .ds-form__cover > .ds-label {
-    grid-area: 1 / 2;
-  }
-  .ds-upload span {
-    display: none;
-  }
-  .ds-form__acts button {
-    min-height: 44px;
-  }
   .ds-suggest li {
     padding-inline: 16px;
   }
@@ -1130,35 +1030,6 @@ section .series-grid-container {
 }
 
 /* ---- longer names need more room than the numbers do ---- */
-@media (min-width: 768px) and (max-width: 1279px) {
-  .ds-f :is(input, select) {
-    font-size: 22px !important;
-  }
-  .ds-f--title input {
-    font-size: 36px !important;
-  }
-  .ds-f--authors,
-  .ds-f--publisher {
-    grid-column: span 12;
-    border-right: 0;
-  }
-  .ds-form .ds-form__grid {
-    grid-template-rows: none;
-  }
-  .ds-f--volumes {
-    grid-column: span 4;
-  }
-  .ds-f--score {
-    grid-column: span 3;
-  }
-  .ds-f--demography {
-    grid-column: span 5;
-    border-right: 0;
-  }
-  .ds-f--year {
-    grid-column: span 12;
-  }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .ds-empty.is-busy > svg,
@@ -1216,104 +1087,6 @@ section .series-grid-container {
 }
 section + section > .ds-found {
   margin-top: 48px;
-}
-
-/* ---- a link that fills in the form, and what is only asked of a series that has not been read ---- */
-.ds-f--link {
-  grid-column: span 12;
-  border-right: 0;
-}
-.ds-link-row {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-.ds-form .ds-f--link input {
-  font-size: 20px !important;
-}
-.ds-view--add .ds-f--link {
-  min-height: 0;
-}
-.ds-f--state {
-  grid-column: span 3;
-  order: 2;
-}
-.ds-f--began {
-  grid-column: span 4;
-  order: 4;
-  border-right: 0;
-}
-.ds-f--license,
-.ds-f--genres {
-  order: 5;
-  border-bottom: 0;
-}
-.ds-f--license {
-  grid-column: span 3;
-}
-.ds-f--genres {
-  grid-column: span 6;
-  border-right: 0;
-}
-/* Long names in narrow cells, and many genres. */
-.ds-form :is(.ds-f--license, .ds-f--genres) input {
-  font-size: 18px !important;
-}
-.ds-form .ds-f--genres .ds-name {
-  font-size: 17px !important;
-}
-.ds-f--genres .ds-names__all {
-  gap: 0 8px;
-}
-@media (min-width: 1280px) {
-  /* Three rows of genres fit without pushing the form down. */
-  .ds-f--genres .ds-name button {
-    width: 26px;
-    height: 26px;
-  }
-}
-@media (min-width: 1024px) {
-  /* The shelves above. */
-  .ds-view--add .ds-shelves ~ form .ds-form {
-    --fh: max(500px, calc(100svh - 72px - 72px - 137px - 112px));
-  }
-}
-@media (min-width: 1280px) {
-  .ds-view--add .ds-form__grid:has(.ds-f--link) {
-    grid-template-rows: auto auto 1fr 1fr 1.7fr;
-  }
-  .ds-view--add .ds-form__grid:has(.ds-f--link):has(.ds-f--state) {
-    grid-template-rows: auto auto repeat(3, minmax(max-content, 1fr));
-  }
-}
-@media (max-width: 767px) {
-  .ds-form .ds-f--link input {
-    font-size: 16px !important;
-  }
-}
-@media (max-width: 1279px) {
-  .ds-f--state {
-    grid-column: span 6;
-    border-right: 0;
-  }
-  .ds-form__grid:has(.ds-f--state) .ds-f--volumes,
-  .ds-form__grid:has(.ds-f--state) .ds-f--demography,
-  .ds-f--began,
-  .ds-f--license {
-    grid-column: span 6;
-  }
-  .ds-form__grid:has(.ds-f--state) .ds-f--demography {
-    border-right: 1px solid var(--fg);
-  }
-  .ds-f--license {
-    border-bottom: 1px solid var(--fg);
-  }
-  .ds-f--license + .ds-f--license {
-    border-right: 0;
-  }
-  .ds-f--genres {
-    grid-column: span 12;
-  }
 }
 
 /* ---- the shelves stay at the top ---- */
@@ -1430,9 +1203,6 @@ section + section > .ds-found {
 }
 
 /* The names of the sites may not fit on a phone. */
-.ds-f input:placeholder-shown {
-  text-overflow: ellipsis;
-}
 
 /* ---- finish ---- */
 .ds-badge,
@@ -1513,99 +1283,9 @@ section + section > .ds-found {
     overflow: visible;
     overflow-wrap: anywhere;
   }
-  .ds-range select,
-  .ds-f :is(input, select) {
+  .ds-range select {
     min-height: 44px;
   }
-  .ds-f {
-    gap: 0;
-  }
-}
-
-/* ---- "Add" on low screens: all its rows over the floating bar ---- */
-@media (min-width: 1280px) and (max-height: 980px) {
-  .ds-view--add .ds-form,
-  .ds-view--add .ds-shelves ~ form .ds-form {
-    --fh: calc(100svh - 72px - 72px - var(--band) - 112px);
-    --band: 137px;
-    grid-template-columns: clamp(220px, calc((var(--fh) - 116px) * 0.6667 + 56px), 500px) minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
-    height: var(--fh);
-    min-height: 0;
-  }
-  .ds-view--add .ds-f {
-    gap: 4px;
-    min-height: 0;
-    padding: 10px 24px 8px;
-  }
-  .ds-view--add .ds-form__cover {
-    padding-block: 12px;
-  }
-  .ds-view--add .ds-f--title input {
-    font-size: 40px !important;
-  }
-  /* With many genres it grows a little instead of squeezing the rest. */
-  .ds-view--add .ds-shelves ~ form .ds-form:has(.ds-f--genres) {
-    height: auto;
-    min-height: var(--fh);
-  }
-  .ds-view--add .ds-f--notes textarea {
-    height: 0;
-    min-height: 48px;
-    overflow-y: auto;
-    field-sizing: fixed;
-  }
-}
-@media (min-width: 1280px) and (max-height: 820px) {
-  .ds-view--add .section-band {
-    --band-h: 88px;
-    --band-f: 156px;
-  }
-  .ds-view--add .ds-form,
-  .ds-view--add .ds-shelves ~ form .ds-form {
-    --band: 89px;
-  }
-}
-@media (min-width: 1280px) and (max-height: 820px) {
-  .ds-view--add .ds-f:not(.ds-f--title, .ds-f--link) :is(input, select),
-  .ds-view--add .ds-name {
-    font-size: 20px !important;
-  }
-  .ds-view--add .ds-f--title input {
-    font-size: 32px !important;
-  }
-  .ds-view--add .ds-f {
-    padding-block: 8px 6px;
-  }
-  .ds-view--add .ds-f--link button {
-    min-height: 32px;
-  }
-  .ds-view--add .ds-f:is(.ds-f--score, .ds-f--state, .ds-f--demography)::after {
-    bottom: 11px;
-  }
-  .ds-view--add .ds-form__grid:has(.ds-f--link):has(.ds-f--notes) {
-    grid-template-rows: repeat(4, auto) minmax(0, 1fr);
-  }
-  .ds-view--add .ds-form__grid:has(.ds-f--link):has(.ds-f--state) {
-    grid-template-rows: max-content max-content repeat(3, auto);
-  }
-}
-@media (min-width: 768px) and (max-width: 1279px) {
-  .ds-view--add .ds-f {
-    min-height: 88px;
-    padding-block: 12px;
-  }
-  .ds-view--add .ds-f--authors {
-    grid-column: span 7;
-    border-right: 1px solid var(--fg);
-  }
-  .ds-view--add .ds-f--publisher {
-    grid-column: span 5;
-  }
-}
-/* Outside the grid of fields, its twelve columns would open more beside the cover. */
-.ds-form > .ds-f--link {
-  grid-column: 1;
 }
 
 /* ---- authors to fix ---- */
@@ -1701,17 +1381,10 @@ section + section > .ds-found {
 }
 
 /* ---- icons beside the names ---- */
-:is(.ds-lab, .ds-label),
-.ds-f > label {
+:is(.ds-lab, .ds-label) {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-.ds-gh > svg {
-  transform: translateY(3px);
-}
-.ds-gh h3 {
-  margin-left: -2px;
 }
 .ds-set > svg {
   margin-right: 6px;
@@ -1727,8 +1400,9 @@ section + section > .ds-found {
   }
 }
 @media (max-width: 639px) {
-  .ds-kpi .ds-lab .ds-i {
-    display: none;
+  .ds-kpi .ds-lab {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }
 :is(.ds-main, .ds-pager .ds-quiet) {
@@ -1783,22 +1457,6 @@ section + section > .ds-found {
   }
 }
 
-/* ---- the form of a series still to read: every row on the same four columns ---- */
-@media (min-width: 1280px) {
-  .ds-form__grid:has(.ds-f--state) :is(.ds-f--authors, .ds-f--publisher) {
-    grid-column: span 6;
-  }
-  .ds-form__grid:has(.ds-f--state) :is(.ds-f--volumes, .ds-f--state, .ds-f--demography, .ds-f--began) {
-    grid-column: span 3;
-  }
-  .ds-form .ds-form__grid:has(.ds-f--state) .ds-f:not(.ds-f--title, .ds-f--link) :is(input, select),
-  .ds-form__grid:has(.ds-f--state) .ds-f--authors .ds-name {
-    font-size: 22px !important;
-  }
-  .ds-view--add .ds-form__grid:has(.ds-f--state):not(:has(.ds-f--link)) {
-    grid-template-rows: auto repeat(3, 1fr);
-  }
-}
 @media (min-width: 768px) {
   .ds-detail .ds-cells > * {
     padding-block: 14px;

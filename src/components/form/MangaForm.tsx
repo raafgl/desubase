@@ -13,7 +13,8 @@ import { fieldId, type useMangaForm } from './useMangaForm';
 interface FieldProps {
   name: FieldName & FactName;
   label: string;
-  className: string;
+  /** Its place in the columns. */
+  className?: string;
   required?: boolean;
   error?: StringKey;
   children: ReactNode;
@@ -23,12 +24,12 @@ const STATUSES: PendingSeries['status'][] = ['ongoing', 'finished', 'hiatus', 'c
 
 const errorId = (name: FieldName) => `${fieldId(name)}-error`;
 
-function Field({ name, label, className, required = true, error, children }: FieldProps) {
+function Field({ name, label, className = '', required = true, error, children }: FieldProps) {
   const { t } = useTranslation();
   return (
-    <div className={`ds-f ds-f--${className} ${error ? 'is-wrong' : ''}`}>
+    <div className={`ds-f ${className} ${error ? 'is-wrong' : ''}`}>
       <label htmlFor={fieldId(name)}>
-        <Icon name={FACT_ICONS[name]} size={16} />
+        <Icon name={FACT_ICONS[name]} size={20} />
         {label}
         {required && <span aria-hidden="true"> *</span>}
       </label>
@@ -49,7 +50,7 @@ interface MangaFormProps {
   mangas: Manga[];
   /** The series being edited. */
   editingId?: string;
-  /** Goes before the fields. */
+  /** The link that fills them in, when it goes with the fields. */
   children?: ReactNode;
 }
 
@@ -87,6 +88,7 @@ export function MangaForm({ id, form, onSubmit, mangas, editingId, children }: M
   return (
     <form
       id={id}
+      className="ds-formbox"
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
@@ -99,7 +101,7 @@ export function MangaForm({ id, form, onSubmit, mangas, editingId, children }: M
         <CoverField value={values.coverImage} onChange={(coverImage) => set('coverImage', coverImage)} />
         <div className="ds-form__grid">
           {!isNarrow && children}
-          <Field name="title" label={t('title')} className="title" error={errors.title}>
+          <Field name="title" label={t('title')} className="ds-f--title ds-f--full ds-f--end" error={errors.title}>
             <input
               type="text"
               {...props('title')}
@@ -117,19 +119,19 @@ export function MangaForm({ id, form, onSubmit, mangas, editingId, children }: M
               </p>
             )}
           </Field>
-          <Field name="authors" label={t('authors')} className="authors" error={errors.authors}>
+          <Field name="authors" label={t('authors')} className="ds-f--half" error={errors.authors}>
             <AuthorsInput {...nameProps('authors')} options={authors} placeholder={t('exampleAuthor')} />
           </Field>
           <Field
             name="publisher"
             label={t('publisher')}
-            className="publisher"
+            className="ds-f--half ds-f--end"
             required={isRead}
             error={errors.publisher}
           >
             <PublisherInput {...nameProps('publisher')} options={publishers} placeholder={t('examplePublisher')} />
           </Field>
-          <Field name="volumes" label={t('volumes')} className="volumes" required={isRead} error={errors.volumes}>
+          <Field name="volumes" label={t('volumes')} required={isRead} error={errors.volumes}>
             <input
               type="text"
               inputMode="numeric"
@@ -140,52 +142,55 @@ export function MangaForm({ id, form, onSubmit, mangas, editingId, children }: M
             />
           </Field>
           {!isRead && (
-            <Field name="status" label={t('statusInJapan')} className="state" required={false}>
-              <select
-                id={fieldId('status')}
-                value={values.status}
-                onChange={(event) => set('status', event.target.value)}
-              >
-                {STATUSES.map((status) => (
-                  <option key={status} value={status}>
-                    {t(STATUS_NAMES[status])}
-                  </option>
-                ))}
-              </select>
+            <Field name="status" label={t('statusInJapan')} className="ds-f--second" required={false}>
+              <div className="ds-pickone">
+                <select
+                  id={fieldId('status')}
+                  value={values.status}
+                  onChange={(event) => set('status', event.target.value)}
+                >
+                  {STATUSES.map((status) => (
+                    <option key={status} value={status}>
+                      {t(STATUS_NAMES[status])}
+                    </option>
+                  ))}
+                </select>
+                <Icon name="chevron-down" />
+              </div>
             </Field>
           )}
           {isRead && (
-            <Field name="score" label={t('score')} className="score" error={errors.score}>
-              <select {...props('score')} onChange={(event) => set('score', event.target.value)}>
-                <option value="" disabled>
-                  {t('chooseScore')}
-                </option>
-                {Array.from({ length: 11 }, (_, i) => (
-                  <option key={i}>{10 - i}</option>
-                ))}
-              </select>
+            <Field name="score" label={t('score')} className="ds-f--second" error={errors.score}>
+              <div className="ds-pickone">
+                <select {...props('score')} onChange={(event) => set('score', event.target.value)}>
+                  <option value="" disabled>
+                    {t('chooseScore')}
+                  </option>
+                  {Array.from({ length: 11 }, (_, i) => (
+                    <option key={i}>{10 - i}</option>
+                  ))}
+                </select>
+                <Icon name="chevron-down" />
+              </div>
             </Field>
           )}
-          <Field
-            name="demography"
-            label={t('demography')}
-            className="demography"
-            required={isRead}
-            error={errors.demography}
-          >
-            <select {...props('demography')} onChange={(event) => set('demography', event.target.value)}>
-              <option value="" disabled={isRead}>
-                {isRead ? t('chooseDemography') : '—'}
-              </option>
-              {/* An imported series may have one that is not in the usual list. */}
-              {[...new Set([...DEMOGRAPHIES, values.demography].filter(Boolean))].map((name) => (
-                <option key={name}>{name}</option>
-              ))}
-            </select>
+          <Field name="demography" label={t('demography')} required={isRead} error={errors.demography}>
+            <div className="ds-pickone">
+              <select {...props('demography')} onChange={(event) => set('demography', event.target.value)}>
+                <option value="" disabled={isRead}>
+                  {isRead ? t('chooseDemography') : '—'}
+                </option>
+                {/* An imported series may have one that is not in the usual list. */}
+                {[...new Set([...DEMOGRAPHIES, values.demography].filter(Boolean))].map((name) => (
+                  <option key={name}>{name}</option>
+                ))}
+              </select>
+              <Icon name="chevron-down" />
+            </div>
           </Field>
           {isRead ? (
             <>
-              <Field name="readingYear" label={t('readingYear')} className="year" error={errors.readingYear}>
+              <Field name="readingYear" label={t('readIn')} className="ds-f--end" error={errors.readingYear}>
                 <div className="ds-year">
                   <input
                     type="text"
@@ -213,7 +218,12 @@ export function MangaForm({ id, form, onSubmit, mangas, editingId, children }: M
                   </button>
                 </div>
               </Field>
-              <Field name="notes" label={t('notes')} className="notes" required={false}>
+              <Field
+                name="notes"
+                label={t('notes')}
+                className="ds-f--notes ds-f--full ds-f--end ds-f--last"
+                required={false}
+              >
                 <textarea
                   id={fieldId('notes')}
                   rows={4}
@@ -228,7 +238,7 @@ export function MangaForm({ id, form, onSubmit, mangas, editingId, children }: M
               <Field
                 name="publicationYear"
                 label={t('published')}
-                className="began"
+                className="ds-f--end"
                 required={false}
                 error={errors.publicationYear}
               >
@@ -243,7 +253,13 @@ export function MangaForm({ id, form, onSubmit, mangas, editingId, children }: M
                 />
               </Field>
               {(['licenseEs', 'licenseEn'] as const).map((name) => (
-                <Field key={name} name={name} label={t(name)} className="license" required={false}>
+                <Field
+                  key={name}
+                  name={name}
+                  label={t(name)}
+                  className={`ds-f--license ds-f--last ${name === 'licenseEn' ? 'ds-f--second' : ''}`}
+                  required={false}
+                >
                   <input
                     type="text"
                     {...props(name)}
@@ -254,7 +270,12 @@ export function MangaForm({ id, form, onSubmit, mangas, editingId, children }: M
                   />
                 </Field>
               ))}
-              <Field name="genres" label={t('genres')} className="genres" required={false}>
+              <Field
+                name="genres"
+                label={t('genres')}
+                className="ds-f--genres ds-f--half ds-f--end ds-f--last"
+                required={false}
+              >
                 <AuthorsInput
                   {...nameProps('genres')}
                   value={splitAuthors(values.genres)

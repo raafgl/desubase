@@ -1,7 +1,7 @@
 import { type DragEvent, useEffect, useRef, useState } from 'react';
 import { coverFromUrl, coverSrc, storeUploadedCover } from '../../data/covers';
 import { type StringKey, useTranslation } from '../../i18n';
-import { FACT_ICONS, Icon } from '../ui/Icon';
+import { Icon } from '../ui/Icon';
 
 interface CoverFieldProps {
   value: string;
@@ -63,11 +63,7 @@ export function CoverField({ value, onChange }: CoverFieldProps) {
   };
 
   return (
-    <div className="ds-form__cover">
-      <span className="ds-label">
-        <Icon name={FACT_ICONS.cover} size={16} />
-        {t('cover')}
-      </span>
+    <div className={`ds-form__cover ${src ? 'has-cover' : ''}`}>
       <div
         className={`ds-form__img ${dropping ? 'is-dropping' : ''}`}
         onDragOver={(event) => {
@@ -78,7 +74,7 @@ export function CoverField({ value, onChange }: CoverFieldProps) {
         onDrop={drop}
       >
         {src ? (
-          <img src={src} alt="" className="w-full h-full object-cover" />
+          <img src={src} alt="" />
         ) : (
           <button type="button" onClick={() => file.current?.click()} className="ds-upload ui-hover">
             <Icon name="image" size={28} />
@@ -99,46 +95,42 @@ export function CoverField({ value, onChange }: CoverFieldProps) {
         }}
         className="hidden"
       />
-      <div className="ds-form__url">
-        <div className="ds-form__acts">
-          {src && (
-            <>
-              <button type="button" onClick={() => file.current?.click()} className="ds-link ds-link--go">
-                <Icon name="refresh" size={16} />
-                {t('changeCover')}
-              </button>
-              <button type="button" onClick={() => onChange('')} className="ds-link ds-link--go">
-                <Icon name="trash" size={16} />
-                {t('removeCover')}
-              </button>
-            </>
-          )}
-          <button
-            type="button"
-            onClick={() => setShowLink(!showLink)}
-            aria-expanded={showLink}
-            className="ds-link ds-link--go"
-          >
-            <Icon name={showLink ? 'close' : 'link'} size={16} />
-            {t(showLink ? 'hideLink' : 'pasteLink')}
-          </button>
-        </div>
-        {showLink && (
-          <input
-            type="url"
-            value={link}
-            onChange={(event) => setLink(event.target.value)}
-            aria-label={t('pasteLink')}
-            className="ds-url"
-            placeholder="https://"
-          />
+      <div className="ds-form__acts">
+        {src && (
+          <>
+            <button type="button" onClick={() => file.current?.click()} className="ui-hover">
+              <Icon name="refresh" size={20} />
+              {t('changeCover')}
+            </button>
+            <button type="button" onClick={() => onChange('')} className="ui-hover">
+              <Icon name="trash" size={20} />
+              {t('removeCover')}
+            </button>
+          </>
         )}
-        {message && (
-          <p role="status" className="ds-hint">
-            {t(message)}
-          </p>
-        )}
+        <button type="button" onClick={() => setShowLink(!showLink)} aria-expanded={showLink} className="ui-hover">
+          <Icon name={showLink ? 'close' : 'link'} size={20} />
+          {t(src ? 'coverLink' : 'pasteLink')}
+        </button>
       </div>
+      {(showLink || message) && (
+        <div className="ds-form__url">
+          {showLink && (
+            <input
+              type="url"
+              value={link}
+              onChange={(event) => setLink(event.target.value)}
+              aria-label={t('pasteLink')}
+              placeholder="https://"
+            />
+          )}
+          {message && (
+            <p role="status" className="ds-hint">
+              {t(message)}
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 }

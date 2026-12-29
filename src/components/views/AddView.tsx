@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { clearDraft, hasDraft, keepDraft, readDraft } from '../../data/draft';
 import { forgetLookup, useLookup } from '../../data/lookup';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useTranslation } from '../../i18n';
 import { asWritten } from '../../lib/authors';
 import { entry } from '../../lib/entry';
@@ -41,6 +42,7 @@ export function AddView({ mangas, shelf, canChoose, canLookUp, onSave, onLeave, 
   const form = useMangaForm(() => (hasDraft() ? readDraft() : { ...emptyForm(), shelf: sharedShelf() ?? shelf }));
   const [saving, setSaving] = useState(false);
   const [asking, setAsking] = useState(false);
+  const isWide = useMediaQuery('(min-width: 1280px)');
 
   const lookup = useLookup();
   const { reset } = form;
@@ -77,6 +79,7 @@ export function AddView({ mangas, shelf, canChoose, canLookUp, onSave, onLeave, 
   };
   const cancel = () => (isBlank(form.values) ? onLeave() : setAsking(true));
   cancelRef.current = cancel;
+  const link = canLookUp && !form.values.pendingId && <LinkField shelf={form.values.shelf} />;
 
   return (
     <motion.div {...viewMotion} className="ds-view ds-view--add">
@@ -88,6 +91,7 @@ export function AddView({ mangas, shelf, canChoose, canLookUp, onSave, onLeave, 
         label="01"
         spokenLabel={t('addSeries')}
         caption={t('newSeries')}
+        slot={isWide && link}
         actions={
           <div className="ds-band__acts">
             <button type="button" onClick={cancel} className="ds-quiet ui-hover">
@@ -102,7 +106,7 @@ export function AddView({ mangas, shelf, canChoose, canLookUp, onSave, onLeave, 
         }
       />
       <MangaForm id={ADD_FORM_ID} form={form} onSubmit={save} mangas={mangas}>
-        {canLookUp && !form.values.pendingId && <LinkField shelf={form.values.shelf} />}
+        {!isWide && link}
       </MangaForm>
       <AnimatePresence>
         {asking && (

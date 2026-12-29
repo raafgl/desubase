@@ -50,7 +50,7 @@ export function BackupsModal({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Modal title={t('backups')} icon="database" onClose={() => busy !== 'restoring' && onClose()}>
+    <Modal title={t('backups')} icon="save" onClose={() => busy !== 'restoring' && onClose()}>
       <div className="ds-body" data-lenis-prevent>
         <p className="ds-p">{t('backupsIntro')}</p>
         <Row

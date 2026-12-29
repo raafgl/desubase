@@ -36,11 +36,14 @@ export function LinkField({ shelf }: { shelf: Shelf }) {
   else if (lookup.status === 'failed') message = PROBLEMS[lookup.problem];
 
   return (
-    <div className="ds-f ds-f--link">
-      <label htmlFor="field-link">
-        <Icon name={FACT_ICONS.link} size={16} />
-        {t('lookupLabel')}
-      </label>
+    <div className="ds-f ds-f--link ds-f--full ds-f--end">
+      <div className="ds-f__head">
+        <label htmlFor="field-link">
+          <Icon name={FACT_ICONS.link} size={20} />
+          {t('lookupLabel')}
+        </label>
+        <div role="status">{message && <p className="ds-hint">{t(message)}</p>}</div>
+      </div>
       <div className="ds-link-row">
         <input
           id="field-link"
@@ -64,12 +67,16 @@ export function LinkField({ shelf }: { shelf: Shelf }) {
           placeholder={t(PLACES[shelf])}
           autoComplete="off"
         />
-        <button type="button" onClick={() => start(link)} disabled={busy || !link.trim()} className="ds-quiet ui-hover">
-          <Icon name={busy ? 'loader' : 'search'} size={16} className={busy ? 'animate-spin' : ''} />
-          {t(busy ? 'lookingUp' : 'lookUp')}
+        <button
+          type="button"
+          onClick={() => start(link)}
+          disabled={busy || !link.trim()}
+          className="ds-step ui-hover"
+          aria-label={t(busy ? 'lookingUp' : 'lookUp')}
+        >
+          <Icon name={busy ? 'loader' : 'search'} className={busy ? 'animate-spin' : ''} />
         </button>
       </div>
-      <div role="status">{message && <p className="ds-hint">{t(message)}</p>}</div>
     </div>
   );
 }
