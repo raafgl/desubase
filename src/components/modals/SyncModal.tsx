@@ -33,8 +33,9 @@ const Step = ({ n, title, text, children }: { n: number; title: ReactNode; text?
 );
 
 const OutLink = ({ href, children }: { href: string; children: ReactNode }) => (
-  <a href={href} target="_blank" rel="noreferrer" className="ds-link">
+  <a href={href} target="_blank" rel="noreferrer" className="ds-link ds-link--go">
     {children}
+    <Icon name="external" size={16} />
   </a>
 );
 
@@ -111,6 +112,7 @@ function ConnectForm({ connected, onDone }: { connected?: string; onDone?: () =>
             </p>
           )}
           <button type="submit" disabled={busy} className="ds-main ui-hover">
+            <Icon name="link" size={16} />
             {t(busy ? 'connecting' : 'connect')}
           </button>
         </Step>
@@ -154,6 +156,9 @@ export function SyncModal({ sync, onClose }: { sync: SyncState; onClose: () => v
         {place === 'github' && (
           <>
             <label className="ds-key">
+              <span className="ds-row__i">
+                <Icon name="calendar" size={28} />
+              </span>
               <span>
                 {t('keyExpires')}
                 <small>
@@ -172,7 +177,7 @@ export function SyncModal({ sync, onClose }: { sync: SyncState; onClose: () => v
               />
             </label>
             <Row
-              icon="refresh"
+              icon="key"
               title={t('renewKey')}
               text={t('renewKeyText')}
               aria-expanded={renewing}
@@ -183,7 +188,7 @@ export function SyncModal({ sync, onClose }: { sync: SyncState; onClose: () => v
           </>
         )}
         {place === 'github' && (
-          <Row icon="close" title={t('disconnect')} text={t('disconnectText')} onClick={disconnectGithub} />
+          <Row icon="unlink" title={t('disconnect')} text={t('disconnectText')} onClick={disconnectGithub} />
         )}
         {!place && !window.claude && <ConnectForm />}
         {status === 'synced' && (

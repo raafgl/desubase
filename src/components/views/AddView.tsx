@@ -12,6 +12,7 @@ import { LinkField } from '../form/LinkField';
 import { MangaForm } from '../form/MangaForm';
 import { useMangaForm } from '../form/useMangaForm';
 import { Shelves } from '../series/Shelves';
+import { Icon } from '../ui/Icon';
 import { ConfirmModal } from '../ui/Modal';
 import { SectionBand } from '../ui/SectionBand';
 
@@ -90,9 +91,11 @@ export function AddView({ mangas, shelf, canChoose, canLookUp, onSave, onLeave, 
         actions={
           <div className="ds-band__acts">
             <button type="button" onClick={cancel} className="ds-quiet ui-hover">
+              <Icon name="close" size={16} />
               {t('cancel')}
             </button>
             <button type="submit" form={ADD_FORM_ID} disabled={saving} className="ds-main ui-hover">
+              <Icon name="check" size={16} />
               {t(saving ? 'saving' : 'save')}
             </button>
           </div>
@@ -107,6 +110,8 @@ export function AddView({ mangas, shelf, canChoose, canLookUp, onSave, onLeave, 
             key="discard"
             title={t('discardTitle')}
             cancelLabel={t('keepEditing')}
+            cancelIcon="pen"
+            confirmIcon="trash"
             confirmLabel={t('discard')}
             onCancel={() => setAsking(false)}
             onConfirm={discard}

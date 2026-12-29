@@ -1,6 +1,6 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 
-/** The little that the app needs of Excel and CSV: one sheet of text and numbers, there and back. */
+/** The little that the app needs of Excel and CSV: sheets of text and numbers, there and back. */
 
 export type Cell = string | number;
 
@@ -79,8 +79,14 @@ const columnName = (index: number): string =>
 const columnIndex = (reference: string) =>
   [...reference.replace(/\d+$/, '')].reduce((sum, letter) => sum * 26 + letter.charCodeAt(0) - 64, 0) - 1;
 
-/** The first row has the headings, and stays in sight. */
-export function writeXlsx(name: string, rows: Cell[][], widths: number[]): Uint8Array {
+export interface Sheet {
+  name: string;
+  rows: Cell[][];
+  widths: number[];
+}
+
+/** The first row of each sheet has the headings, and stays in sight. */
+export function writeXlsx(sheets: Sheet[]): Uint8Array {
   const cellXml = (cell: Cell, column: number, row: number) => {
     if (cell === '') return '';
     const at = `r="${columnName(column)}${row + 1}"${row ? '' : ' s="1"'}`;
@@ -98,17 +104,18 @@ export function writeXlsx(name: string, rows: Cell[][], widths: number[]): Uint8
       `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
       `<Default Extension="xml" ContentType="application/xml"/>` +
       type('xl/workbook.xml', 'sheet.main') +
-      type('xl/worksheets/sheet1.xml', 'worksheet') +
+      sheets.map((_, i) => type(`xl/worksheets/sheet${i + 1}.xml`, 'worksheet')).join('') +
       type('xl/styles.xml', 'styles') +
       `</Types>`,
     '_rels/.rels': `<Relationships xmlns="${PACKAGE}/relationships">${relationship(1, 'officeDocument', 'xl/workbook.xml')}</Relationships>`,
     'xl/workbook.xml':
       `<workbook xmlns="${MAIN}" xmlns:r="${DOCUMENT}"><sheets>` +
-      `<sheet name="${escape(name)}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+      sheets.map(({ name }, i) => `<sheet name="${escape(name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('') +
+      `</sheets></workbook>`,
     'xl/_rels/workbook.xml.rels':
       `<Relationships xmlns="${PACKAGE}/relationships">` +
-      relationship(1, 'worksheet', 'worksheets/sheet1.xml') +
-      relationship(2, 'styles', 'styles.xml') +
+      sheets.map((_, i) => relationship(i + 1, 'worksheet', `worksheets/sheet${i + 1}.xml`)).join('') +
+      relationship(sheets.length + 1, 'styles', 'styles.xml') +
       `</Relationships>`,
     'xl/styles.xml':
       `<styleSheet xmlns="${MAIN}">` +
@@ -116,14 +123,16 @@ export function writeXlsx(name: string, rows: Cell[][], widths: number[]): Uint8
       `<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>` +
       `<borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs>` +
       `<cellXfs count="2"><xf xfId="0"/><xf xfId="0" fontId="1" applyFont="1"/></cellXfs></styleSheet>`,
-    'xl/worksheets/sheet1.xml':
+  };
+  sheets.forEach(({ rows, widths }, i) => {
+    files[`xl/worksheets/sheet${i + 1}.xml`] =
       `<worksheet xmlns="${MAIN}"><sheetViews><sheetView workbookViewId="0">` +
       `<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` +
-      `<cols>${widths.map((width, i) => `<col min="${i + 1}" max="${i + 1}" width="${width}" customWidth="1"/>`).join('')}</cols>` +
+      `<cols>${widths.map((width, n) => `<col min="${n + 1}" max="${n + 1}" width="${width}" customWidth="1"/>`).join('')}</cols>` +
       `<sheetData>${rows
         .map((row, r) => `<row r="${r + 1}">${row.map((cell, c) => cellXml(cell, c, r)).join('')}</row>`)
-        .join('')}</sheetData></worksheet>`,
-  };
+        .join('')}</sheetData></worksheet>`;
+  });
   return zipSync(Object.fromEntries(Object.entries(files).map(([path, xml]) => [path, strToU8(XML + xml)])));
 }
 

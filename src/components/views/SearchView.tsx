@@ -7,7 +7,7 @@ import { buildSearchIndex, searchMangas } from '../../lib/text';
 import type { GridColumns, Manga, ViewMode } from '../../types';
 import { SeriesCard, SeriesRow } from '../series/SeriesItem';
 import { EmptyState } from '../ui/EmptyState';
-import { Icon } from '../ui/Icon';
+import { Icon, SHELF_ICONS } from '../ui/Icon';
 import { SectionBand } from '../ui/SectionBand';
 
 const BATCH = 36;
@@ -99,6 +99,7 @@ export function SearchView({
     .map((series, i) => {
       const group = {
         name: t(SHELVES[i]),
+        icon: SHELF_ICONS[SHELVES[i]],
         total: series.length,
         first,
         mangas: series.slice(0, Math.max(0, shown - first)),
@@ -148,6 +149,7 @@ export function SearchView({
             {/* Without a search there are only series read. */}
             {deferredQuery.trim() && (
               <h2 className="ds-lab ds-found">
+                <Icon name={group.icon} size={16} />
                 {group.name} <b>{withThousands(t, group.total)}</b>
               </h2>
             )}
@@ -175,10 +177,12 @@ export function SearchView({
           text={mangas.length ? t('noMatchSearch', { query: deferredQuery.trim() }) : t('emptyText')}
         >
           <button type="button" onClick={() => onAdd(query.trim())} className="ds-main ui-hover">
+            <Icon name="plus" size={16} />
             {t('addSeries')}
           </button>
           {query && (
             <button type="button" onClick={() => search('')} className="ds-quiet ui-hover">
+              <Icon name="close" size={16} />
               {t('clear')}
             </button>
           )}

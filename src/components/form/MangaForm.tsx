@@ -5,13 +5,13 @@ import { type FieldName, LAST_YEAR } from '../../lib/mangaForm';
 import { GENRES, genreCalled, genreName, pendingOf, STATUS_NAMES } from '../../lib/pending';
 import { sameTitle, splitAuthors, uniqueSorted } from '../../lib/text';
 import { DEMOGRAPHIES, type Manga, type PendingSeries } from '../../types';
-import { Icon } from '../ui/Icon';
+import { FACT_ICONS, type FactName, Icon } from '../ui/Icon';
 import { CoverField } from './CoverField';
 import { AuthorsInput, PublisherInput } from './NameInputs';
 import { fieldId, type useMangaForm } from './useMangaForm';
 
 interface FieldProps {
-  name: FieldName;
+  name: FieldName & FactName;
   label: string;
   className: string;
   required?: boolean;
@@ -28,6 +28,7 @@ function Field({ name, label, className, required = true, error, children }: Fie
   return (
     <div className={`ds-f ds-f--${className} ${error ? 'is-wrong' : ''}`}>
       <label htmlFor={fieldId(name)}>
+        <Icon name={FACT_ICONS[name]} size={16} />
         {label}
         {required && <span aria-hidden="true"> *</span>}
       </label>
@@ -226,7 +227,7 @@ export function MangaForm({ id, form, onSubmit, mangas, editingId, children }: M
             <>
               <Field
                 name="publicationYear"
-                label={t('publicationYear')}
+                label={t('published')}
                 className="began"
                 required={false}
                 error={errors.publicationYear}

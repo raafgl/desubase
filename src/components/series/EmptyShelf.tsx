@@ -2,6 +2,7 @@ import { useTranslation } from '../../i18n';
 import { DEFAULT_FILTER, DEFAULT_PENDING_FILTER, isPendingRestricted, isRestricted } from '../../lib/query';
 import type { MangaFilter, PendingFilter, Shelf } from '../../types';
 import { EmptyState } from '../ui/EmptyState';
+import { Icon, SHELF_ICONS } from '../ui/Icon';
 
 interface EmptyShelfProps {
   shelf: Shelf;
@@ -28,6 +29,7 @@ export function EmptyShelf(props: EmptyShelfProps) {
     return (
       <EmptyState symbol="database" title={t('noMatchTitle')} text={t('noMatchFilters')}>
         <button type="button" onClick={reset} className="ds-main ui-hover">
+          <Icon name="close" size={16} />
           {t('resetFilters')}
         </button>
       </EmptyState>
@@ -44,6 +46,7 @@ export function EmptyShelf(props: EmptyShelfProps) {
           onClick={() => onPendingFilter({ ...pendingFilter, dropped: false })}
           className="ds-main ui-hover"
         >
+          <Icon name={SHELF_ICONS.shelfPending} size={16} />
           {t('seePending')}
         </button>
       </EmptyState>
@@ -52,9 +55,11 @@ export function EmptyShelf(props: EmptyShelfProps) {
   return (
     <EmptyState symbol="database" title={t('emptyTitle')} text={t('emptyText')}>
       <button type="button" onClick={onAdd} className="ds-main ui-hover">
+        <Icon name="plus" size={16} />
         {t('addSeries')}
       </button>
       <button type="button" onClick={onImport} className="ds-quiet ui-hover">
+        <Icon name="upload" size={16} />
         {t('importData')}
       </button>
     </EmptyState>

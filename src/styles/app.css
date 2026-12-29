@@ -9,6 +9,19 @@
 :root {
   /* Opaque surface for what floats over the page. */
   --float: var(--tint-a);
+  /* Header and shelves, which stay at the top of the page. */
+  --top-h: 72px;
+  --shelves-h: 72px;
+}
+@media (max-width: 1023px) {
+  :root {
+    --shelves-h: 53px;
+  }
+}
+@media (max-width: 639px) {
+  :root {
+    --top-h: 60px;
+  }
 }
 html[data-mode='dark'],
 html[data-mode='dark'] [data-view] {
@@ -58,9 +71,23 @@ select option {
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   flex: none;
-  height: 72px;
+  position: sticky;
+  top: 0;
+  z-index: 31;
+  height: var(--top-h);
   padding: 0 8px;
   border-bottom: 1px solid var(--fg);
+}
+html {
+  scroll-padding-top: calc(var(--top-h) + var(--shelves-h) - 1px);
+}
+/* Over the series they need a surface: the one of the floating bar. */
+.ds-top,
+.ds-shelves--stay {
+  transition: background-color var(--dur-fast);
+}
+html.is-scrolled :is(.ds-top, .ds-shelves--stay) {
+  background: var(--float);
 }
 .ds-top > div {
   display: flex;
@@ -134,14 +161,21 @@ select option {
 .ds-link {
   padding: 5px 0;
   text-align: left;
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 4px;
+  transition: color var(--dur-fast);
   cursor: pointer;
+}
+/* With an icon that says where it leads. */
+.ds-link--go {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 @media (hover: hover) {
   .ds-link:hover {
-    text-decoration-thickness: 3px;
+    color: #fffcef;
+  }
+  html[data-mode='dark'] .ds-link:hover {
+    color: var(--tint-a);
   }
 }
 
@@ -267,8 +301,15 @@ select option {
   /* On a computer, what is left beside the floating bar. */
   max-width: 352px;
   padding: 6px 6px 6px 20px;
-  border: 1px solid var(--fg);
-  color: var(--fg);
+  border: 1px solid var(--ink);
+  /* The same flat sheet in both modes, so that it stands out over anything. */
+  --fg: var(--ink);
+  --on-fg: #fffcef;
+  background: #fffcef;
+  color: var(--ink);
+}
+.ds-notice > svg {
+  flex: none;
 }
 .ds-notice p {
   flex: 1;
@@ -288,17 +329,16 @@ select option {
   cursor: pointer;
 }
 .ds-notice .ds-notice__do {
+  gap: 6px;
   width: auto;
-  padding: 0 10px;
+  padding: 0 12px;
   font-size: 14px;
   font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 4px;
 }
 @media (max-width: 1023px) {
   /* Below the header, away from the floating bar and the footers of the modals. */
   .ds-toast {
-    top: 84px;
+    top: calc(var(--top-h) + 12px);
     bottom: auto;
     left: 12px;
     right: 12px;
@@ -1069,9 +1109,6 @@ section .series-grid-container {
   min-height: 36px;
   font-size: 13px;
   font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  cursor: pointer;
 }
 @media (max-width: 767px) {
   .ds-form__cover > .ds-label {
@@ -1225,11 +1262,6 @@ section + section > .ds-found {
 .ds-f--genres .ds-name {
   font-size: 18px;
 }
-.ds-detail__links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 24px;
-}
 @media (min-width: 1024px) {
   /* The shelves above. */
   .ds-view--add .ds-shelves ~ form .ds-form {
@@ -1241,7 +1273,7 @@ section + section > .ds-found {
     grid-template-rows: auto auto 1fr 1fr 1.7fr;
   }
   .ds-view--add .ds-form__grid:has(.ds-f--link):has(.ds-f--state) {
-    grid-template-rows: auto auto 1fr 1fr auto;
+    grid-template-rows: auto auto repeat(3, 1fr);
   }
 }
 @media (max-width: 767px) {
@@ -1275,22 +1307,10 @@ section + section > .ds-found {
 }
 
 /* ---- the shelves stay at the top ---- */
-.ds-shelves__mark {
-  display: block;
-  height: 1px;
-  margin-bottom: -1px;
-}
 .ds-shelves--stay {
   position: sticky;
-  top: 0;
+  top: var(--top-h);
   z-index: 30;
-}
-/* Over the series it needs a surface: the one of the floating bar. */
-.ds-shelves.is-stuck {
-  background: var(--tint-a);
-}
-html[data-mode='dark'] .ds-shelves.is-stuck {
-  background: var(--float);
 }
 .ds-shelves .ds-badge {
   padding: 2px 6px;
@@ -1301,21 +1321,24 @@ html[data-mode='dark'] .ds-shelves.is-stuck {
   border-color: var(--on-fg);
 }
 @media (max-width: 639px) {
-  /* Three names, their counts and the news have to fit. */
-  .ds-shelves--stay button {
-    gap: 5px;
+  .ds-shelves button {
+    gap: 6px;
     padding-inline: 4px;
     letter-spacing: 0.02em;
   }
-  .ds-shelves--stay b {
-    font-size: 12px;
+  /* On a phone, only the names. What is new is told by a mark. */
+  .ds-shelves b,
+  .ds-shelves .ds-badge [aria-hidden] {
+    display: none;
   }
   .ds-shelves .ds-badge {
-    padding-inline: 4px;
+    width: 8px;
+    height: 8px;
+    padding: 0;
   }
 }
 @media (max-width: 379px) {
-  .ds-shelves--stay button {
+  .ds-shelves button {
     font-size: 11px;
     letter-spacing: 0;
   }
@@ -1343,48 +1366,40 @@ html[data-mode='dark'] .ds-shelves.is-stuck {
     height: 58px;
   }
 }
-.ds-jump + .ds-jump {
-  border-top: 1px solid var(--fg);
-}
-.ds-jump > div:last-child {
+.ds-picks {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
-  overflow: hidden;
-  border-top: 1px solid var(--fg);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
 }
-.ds-jump > .is-wide:last-child {
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+.ds-pick {
+  position: relative;
+  display: block;
 }
-.ds-jump button {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 6px;
-  min-width: 0;
-  min-height: 52px;
-  margin: 0 -1px -1px 0;
-  padding: 16px 8px;
-  border-right: 1px solid var(--fg);
-  border-bottom: 1px solid var(--fg);
-  cursor: pointer;
+.ds-pick + .ds-pick {
+  border-left: 1px solid var(--fg);
 }
-.ds-jump .is-wide button {
-  justify-content: space-between;
-  padding-inline: 20px;
+.ds-pick > .ds-lab {
+  position: absolute;
+  top: 18px;
+  left: 20px;
 }
-.ds-jump b {
-  overflow: hidden;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.2;
+.ds-pick select {
+  width: 100%;
+  height: 104px;
+  padding: 36px 48px 8px 20px;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   text-overflow: ellipsis;
 }
-.ds-jump small {
-  font: 400 12px/1 var(--font-mono);
+.ds-pick select:focus-visible {
+  outline-offset: -6px;
 }
-.ds-jump .is-on {
-  background: var(--fg);
-  color: var(--on-fg);
+.ds-pick > svg {
+  position: absolute;
+  right: 18px;
+  bottom: 24px;
+  pointer-events: none;
 }
 
 /* ---- the last chapter read ---- */
@@ -1466,18 +1481,10 @@ html[data-mode='dark'] .ds-shelves.is-stuck {
     background: var(--accent);
   }
 }
-/* Without a mouse there is no strip over the cover. */
-.series-card__more {
-  display: none;
-  margin-top: 6px;
-  overflow: hidden;
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-@media (hover: none) {
-  .series-card__more {
-    display: block;
+/* On a phone, year and publisher are only in the sheet. */
+@media (max-width: 767px) {
+  .series-row .series-row__more {
+    display: none;
   }
 }
 /* A finger needs 44 px, though the text takes less. */
@@ -1495,9 +1502,6 @@ html[data-mode='dark'] .ds-shelves.is-stuck {
   .ds-detail dd:has(.ds-link) {
     overflow: visible;
     overflow-wrap: anywhere;
-  }
-  .ds-detail__links {
-    gap: 16px 24px;
   }
   .ds-range select,
   .ds-f :is(input, select) {
@@ -1637,15 +1641,20 @@ html[data-mode='dark'] .ds-shelves.is-stuck {
 
 /* ---- the day the key stops working ---- */
 .ds-key {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px 24px;
-  padding: 18px 32px;
+  min-height: 80px;
+  padding-right: 32px;
   border-top: 1px solid var(--fg);
   font-size: 15px;
   font-weight: 600;
+}
+.ds-key > .ds-row__i {
+  align-self: stretch;
+}
+.ds-key > :not(.ds-row__i) {
+  margin-left: 24px;
 }
 .ds-key small {
   display: block;
@@ -1659,6 +1668,131 @@ html[data-mode='dark'] .ds-shelves.is-stuck {
 }
 @media (max-width: 767px) {
   .ds-key {
-    padding-inline: 20px;
+    grid-template-columns: 64px minmax(0, 1fr);
+    padding: 0 16px 0 0;
+  }
+  .ds-key > .ds-row__i {
+    grid-row: 1 / 3;
+  }
+  .ds-key > :not(.ds-row__i) {
+    margin: 14px 0 0 16px;
+  }
+  .ds-key > .ds-url {
+    margin: 4px 0 14px 16px;
+  }
+}
+
+/* ---- icons beside the names ---- */
+:is(.ds-lab, .ds-label),
+.ds-f > label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ds-gh > svg {
+  transform: translateY(3px);
+}
+.ds-gh h3 {
+  margin-left: -2px;
+}
+.ds-set > svg {
+  margin-right: 6px;
+}
+.ds-set > span {
+  margin-right: auto;
+  white-space: nowrap;
+}
+@media (max-width: 1023px) {
+  .ds-set .ds-opt {
+    padding: 0 8px;
+    letter-spacing: 0.06em;
+  }
+}
+@media (max-width: 639px) {
+  .ds-kpi .ds-lab .ds-i {
+    display: none;
+  }
+}
+:is(.ds-main, .ds-pager .ds-quiet) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.ds-found > svg {
+  align-self: center;
+}
+.ds-detail__top p {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.ds-detail__top p > svg {
+  margin-top: 9px;
+}
+
+/* ---- what can be done with a series, besides the footer ---- */
+.ds-detail .ds-cells {
+  /* When there is nothing in between, both share the line. */
+  margin-bottom: -1px;
+}
+.ds-acts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  flex: none;
+  margin-top: auto;
+  overflow: hidden;
+  border-top: 1px solid var(--fg);
+}
+.ds-acts > .ds-act {
+  /* One more, so that its line falls under the edge. */
+  width: calc(100% + 1px);
+  min-height: 49px;
+  margin-bottom: -1px;
+  padding: 0 32px;
+  border-right: 1px solid var(--fg);
+  border-bottom: 1px solid var(--fg);
+}
+.ds-acts > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+@media (max-width: 767px) {
+  .ds-acts {
+    grid-template-columns: 1fr;
+  }
+  .ds-acts > .ds-act {
+    padding: 0 20px;
+  }
+}
+
+/* ---- the form of a series still to read: every row on the same four columns ---- */
+@media (min-width: 1280px) {
+  .ds-form__grid:has(.ds-f--state) :is(.ds-f--authors, .ds-f--publisher) {
+    grid-column: span 6;
+  }
+  .ds-form__grid:has(.ds-f--state) :is(.ds-f--volumes, .ds-f--state, .ds-f--demography, .ds-f--began) {
+    grid-column: span 3;
+  }
+  .ds-form .ds-form__grid:has(.ds-f--state) .ds-f:not(.ds-f--title, .ds-f--link) :is(input, select),
+  .ds-form__grid:has(.ds-f--state) .ds-f--authors .ds-name {
+    font-size: 22px !important;
+  }
+  .ds-view--add .ds-form__grid:has(.ds-f--state):not(:has(.ds-f--link)) {
+    grid-template-rows: auto repeat(3, 1fr);
+  }
+}
+/* So that they are in sight without scrolling. */
+@media (min-width: 768px) {
+  .ds-detail .ds-cells > * {
+    padding-block: 14px;
+  }
+  .ds-detail__notes {
+    padding-block: 18px;
+  }
+}
+@media (max-width: 767px) {
+  .ds-detail .ds-lab {
+    gap: 6px;
+    letter-spacing: 0.04em;
   }
 }

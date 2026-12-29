@@ -1,7 +1,7 @@
 import { type DragEvent, useEffect, useRef, useState } from 'react';
 import { coverFromUrl, coverSrc, storeUploadedCover } from '../../data/covers';
 import { type StringKey, useTranslation } from '../../i18n';
-import { Icon } from '../ui/Icon';
+import { FACT_ICONS, Icon } from '../ui/Icon';
 
 interface CoverFieldProps {
   value: string;
@@ -64,7 +64,10 @@ export function CoverField({ value, onChange }: CoverFieldProps) {
 
   return (
     <div className="ds-form__cover">
-      <span className="ds-label">{t('cover')}</span>
+      <span className="ds-label">
+        <Icon name={FACT_ICONS.cover} size={16} />
+        {t('cover')}
+      </span>
       <div
         className={`ds-form__img ${dropping ? 'is-dropping' : ''}`}
         onDragOver={(event) => {
@@ -100,15 +103,23 @@ export function CoverField({ value, onChange }: CoverFieldProps) {
         <div className="ds-form__acts">
           {src && (
             <>
-              <button type="button" onClick={() => file.current?.click()} className="ui-hover">
+              <button type="button" onClick={() => file.current?.click()} className="ds-link ds-link--go">
+                <Icon name="refresh" size={16} />
                 {t('changeCover')}
               </button>
-              <button type="button" onClick={() => onChange('')} className="ui-hover">
+              <button type="button" onClick={() => onChange('')} className="ds-link ds-link--go">
+                <Icon name="trash" size={16} />
                 {t('removeCover')}
               </button>
             </>
           )}
-          <button type="button" onClick={() => setShowLink(!showLink)} aria-expanded={showLink} className="ui-hover">
+          <button
+            type="button"
+            onClick={() => setShowLink(!showLink)}
+            aria-expanded={showLink}
+            className="ds-link ds-link--go"
+          >
+            <Icon name={showLink ? 'close' : 'link'} size={16} />
             {t(showLink ? 'hideLink' : 'pasteLink')}
           </button>
         </div>

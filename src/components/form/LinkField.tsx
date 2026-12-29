@@ -3,6 +3,7 @@ import { startLookup, useLookup } from '../../data/lookup';
 import { type StringKey, useTranslation } from '../../i18n';
 import { isSeriesLink } from '../../lib/links';
 import type { Shelf } from '../../types';
+import { FACT_ICONS, Icon } from '../ui/Icon';
 
 const PROBLEMS = { missing: 'lookupMissing', failed: 'lookupFailed', slow: 'lookupSlow' } as const;
 
@@ -36,7 +37,10 @@ export function LinkField({ shelf }: { shelf: Shelf }) {
 
   return (
     <div className="ds-f ds-f--link">
-      <label htmlFor="field-link">{t('lookupLabel')}</label>
+      <label htmlFor="field-link">
+        <Icon name={FACT_ICONS.link} size={16} />
+        {t('lookupLabel')}
+      </label>
       <div className="ds-link-row">
         <input
           id="field-link"
@@ -61,6 +65,7 @@ export function LinkField({ shelf }: { shelf: Shelf }) {
           autoComplete="off"
         />
         <button type="button" onClick={() => start(link)} disabled={busy || !link.trim()} className="ds-quiet ui-hover">
+          <Icon name={busy ? 'loader' : 'search'} size={16} className={busy ? 'animate-spin' : ''} />
           {t(busy ? 'lookingUp' : 'lookUp')}
         </button>
       </div>

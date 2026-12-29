@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { strFromU8, unzipSync } from 'fflate';
 import { expect, type Page, test } from '@playwright/test';
 import { card, closeMenu, openApp, openFromMenu, shelf } from './store';
 
@@ -47,6 +48,49 @@ test('the JSON copy brings the three shelves back on an empty device', async ({ 
   await shelf(other, 'Leyendo').click();
   await expect(card(other, 'Nube')).toContainText('2 nuevos');
   await other.context().close();
+});
+
+test('Excel and CSV have the three shelves, and only bring back the series read', async ({ page }) => {
+  await openApp(page);
+  await drop(page, 'Duna');
+  await openFromMenu(page, 'Exportar');
+  const download = page.waitForEvent('download');
+  await page.locator('.ds-row', { hasText: 'CSV' }).click();
+  const csv = await readFile(await (await download).path(), 'utf8');
+  const shelves = csv.split('\r\n').map((line) => line.split(',').slice(0, 2).join(' '));
+  expect(shelves[0]).toContain('Estantería');
+  expect(shelves.slice(1).sort()).toEqual(
+    [
+      'Leyendo Nube',
+      'Leyendo Orilla',
+      'Leídas Faro',
+      'Leídas Marea',
+      'Pendientes Bosque',
+      'Pendientes Cometa',
+      'Descartadas Duna',
+    ].sort()
+  );
+  await closeMenu(page);
+
+  await openFromMenu(page, 'Exportar');
+  const second = page.waitForEvent('download');
+  await page.locator('.ds-row', { hasText: 'Excel' }).click();
+  const files = unzipSync(await readFile(await (await second).path()));
+  const book = strFromU8(files['xl/workbook.xml']);
+  expect([...book.matchAll(/sheet name="(.*?)"/g)].map(([, name]) => name)).toEqual([
+    'Leídas',
+    'Leyendo',
+    'Pendientes',
+    'Descartadas',
+  ]);
+  expect(strFromU8(files['xl/worksheets/sheet2.xml'])).toContain('Nube');
+  await closeMenu(page);
+
+  await openFromMenu(page, 'Importar');
+  await page
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'todo.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  await expect(page.getByRole('dialog')).toContainText('2 series');
 });
 
 test('a list of series, as older files are, can still be imported', async ({ page }) => {

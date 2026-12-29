@@ -113,10 +113,6 @@ export const SeriesCard: ComponentType<SeriesItemProps> = memo((item: SeriesItem
             )}
           </p>
         </div>
-        {/* What the strip says when the mouse is over the cover. */}
-        <p className="series-card__more" title={publisher}>
-          <span className="font-mono">{year || '—'}</span> {publisher}
-        </p>
       </div>
     </div>
   );
@@ -136,11 +132,13 @@ export const SeriesRow: ComponentType<SeriesItemProps> = memo((item: SeriesItemP
       <h3 className="series-row__title">{manga.title}</h3>
       <div className="series-row__who">
         <span title={manga.authors}>{manga.authors}</span>
-        <small title={publisher}>{publisher}</small>
+        <small className="series-row__more" title={publisher}>
+          {publisher}
+        </small>
       </div>
       <small className="series-row__demography">{manga.demography}</small>
       <div className="series-row__when">
-        <span className="font-mono">{year}</span>
+        <span className="font-mono series-row__more">{year}</span>
         <small>{progress && !manga.volumes ? t('noVolumes') : countVolumes(t, manga.volumes)}</small>
       </div>
       {badge && <div className="ds-badge">{badge}</div>}

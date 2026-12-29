@@ -23,27 +23,33 @@ export function DetailModal({ onEdit, onDelete, onPublisher, onYear, ...sheet }:
       }
       cells={
         <>
-          <Fact name={t('volumes')}>{String(volumes)}</Fact>
-          <Fact name={t('readingYear')}>
+          <Fact icon="volumes" name={t('volumes')}>
+            {String(volumes)}
+          </Fact>
+          <Fact icon="readingYear" name={t('readingYear')}>
             <button
               type="button"
               onClick={() => onYear(readingYear)}
-              className="ds-link"
+              className="ds-link ds-link--go"
               title={t('filterBy', { name: readingYear })}
             >
               {readingYear}
+              <Icon name="arrow-right" size={16} />
             </button>
           </Fact>
-          <Fact name={t('demography')}>{demography}</Fact>
-          <Fact name={t('publisher')}>
+          <Fact icon="demography" name={t('demography')}>
+            {demography}
+          </Fact>
+          <Fact icon="publisher" name={t('publisher')}>
             {publisher && (
               <button
                 type="button"
                 onClick={() => onPublisher(publisher)}
-                className="ds-link"
+                className="ds-link ds-link--go"
                 title={t('filterBy', { name: publisher })}
               >
                 {publisher}
+                <Icon name="arrow-right" size={16} />
               </button>
             )}
           </Fact>
@@ -62,7 +68,11 @@ export function DetailModal({ onEdit, onDelete, onPublisher, onYear, ...sheet }:
         </>
       }
     >
-      {notes && <SheetNotes title={t('notes')}>{notes}</SheetNotes>}
+      {notes && (
+        <SheetNotes icon="notes" title={t('notes')}>
+          {notes}
+        </SheetNotes>
+      )}
     </SeriesSheet>
   );
 }

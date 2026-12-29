@@ -5,6 +5,7 @@ import { type FormValues, sameForm } from '../../lib/mangaForm';
 import type { Manga } from '../../types';
 import { MangaForm } from '../form/MangaForm';
 import { useMangaForm } from '../form/useMangaForm';
+import { Icon } from '../ui/Icon';
 import { ConfirmModal, Modal } from '../ui/Modal';
 
 const FORM_ID = 'edit-series-form';
@@ -39,15 +40,18 @@ export function EditModal({ id, initial, mangas, onSave, onClose }: EditModalPro
     <>
       <Modal
         title={t('editSeries')}
+        icon="pen"
         size="max-w-5xl"
         closable={false}
         onClose={cancel}
         footer={
           <>
             <button type="button" onClick={cancel} className="ui-hover">
+              <Icon name="close" />
               {t('cancel')}
             </button>
             <button type="submit" form={FORM_ID} disabled={saving} className="is-main">
+              <Icon name="check" />
               {t(saving ? 'saving' : 'save')}
             </button>
           </>
@@ -63,6 +67,8 @@ export function EditModal({ id, initial, mangas, onSave, onClose }: EditModalPro
             key="discard"
             title={t('discardTitle')}
             cancelLabel={t('keepEditing')}
+            cancelIcon="pen"
+            confirmIcon="trash"
             confirmLabel={t('discard')}
             onCancel={() => setAsking(false)}
             onConfirm={onClose}

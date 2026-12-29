@@ -126,8 +126,11 @@ export function LeftRail({
     >
       {choosesColumns && (
         <section className="ds-g">
-          <GroupHead n={1}>{t('view')}</GroupHead>
+          <GroupHead n={1} icon="grid">
+            {t('view')}
+          </GroupHead>
           <OptionRow
+            icon="columns"
             label={t('columns')}
             value={columns}
             options={([5, 6, 7, 8] as const).map((n) => ({ value: n, label: String(n) }))}
@@ -136,7 +139,9 @@ export function LeftRail({
         </section>
       )}
       <section className="ds-g">
-        <GroupHead n={choosesColumns ? 2 : 1}>{t(onlySorts ? 'sort' : 'filtersAndSort')}</GroupHead>
+        <GroupHead n={choosesColumns ? 2 : 1} icon={onlySorts ? 'sort' : 'sliders'}>
+          {t(onlySorts ? 'sort' : 'filtersAndSort')}
+        </GroupHead>
         {children}
       </section>
     </Rail>

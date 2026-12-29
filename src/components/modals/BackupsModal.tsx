@@ -67,6 +67,7 @@ export function BackupsModal({ onClose }: { onClose: () => void }) {
               <p>{t(snapshot.complete ? 'restoreQuestion' : 'restoreOnlyRead')}</p>
               <div className="ds-foot">
                 <button type="button" onClick={() => setAsking(null)} disabled={busy !== null} className="ui-hover">
+                  <Icon name="close" />
                   {t('cancel')}
                 </button>
                 <button

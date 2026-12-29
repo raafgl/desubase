@@ -27,6 +27,7 @@ import {
   fetchModals,
 } from './components/modals/lazy';
 import { EmptyState } from './components/ui/EmptyState';
+import { FACT_ICONS, Icon, SHELF_ICONS } from './components/ui/Icon';
 import { ConfirmModal } from './components/ui/Modal';
 import { NoticeBar } from './components/ui/NoticeBar';
 import { ADD_FORM_ID, AddView } from './components/views/AddView';
@@ -293,7 +294,7 @@ export function App() {
     if (series && !manga) setModal(null);
   }, [series, manga]);
 
-  const shelfNameOf = (one: Manga) => {
+  const shelfNameOf = (one: Manga): keyof typeof SHELF_ICONS => {
     if (!pendingOf(one)) return 'shelfRead';
     if (progressOf(one)) return 'shelfReading';
     return dropped.some(({ id }) => id === one.id) ? 'shelfDropped' : 'shelfPending';
@@ -420,6 +421,7 @@ export function App() {
   };
   const undoing = (undo: Undo, after = () => {}) => ({
     label: t('undo'),
+    icon: 'undo' as const,
     run: () => {
       undo().then(after, (error) => {
         console.error('[desubase] The decision was not taken back', error);
@@ -522,6 +524,7 @@ export function App() {
       return (
         <EmptyState key="error" symbol="database" title={t('loadErrorTitle')} text={t('loadErrorText')}>
           <button type="button" onClick={retry} className="ds-main ui-hover">
+            <Icon name="refresh" size={16} />
             {t('retry')}
           </button>
         </EmptyState>
@@ -623,7 +626,7 @@ export function App() {
       if (!manga) return null;
       const sheet = {
         manga,
-        shelf: t(shelfNameOf(manga)),
+        shelf: shelfNameOf(manga),
         position,
         total: siblings.length,
         onStep: stepDetail,
@@ -716,6 +719,7 @@ export function App() {
         return (
           <IndexModal
             title={t(field)}
+            icon={FACT_ICONS[field]}
             segments={segments}
             onSegment={(segment) => jumpTo(() => goToSegment(segment))}
             page={page}
@@ -727,7 +731,9 @@ export function App() {
       case 'sync':
         return <SyncModal sync={sync} onClose={closeModal} />;
       case 'export':
-        return <ExportModal all={mangas} visible={visibleRead} onClose={closeModal} />;
+        return (
+          <ExportModal all={mangas} visible={visibleRead} others={{ reading, pending, dropped }} onClose={closeModal} />
+        );
       case 'import':
         return <ImportModal onClose={closeModal} />;
       case 'backups':
