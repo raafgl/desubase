@@ -62,3 +62,36 @@ for (const [width, height] of [
     }
   });
 }
+
+for (const [width, height] of [
+  [1280, 720],
+  [1440, 900],
+]) {
+  test(`many genres stay in their box at ${width} x ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openApp(page);
+    await section(page, 'Añadir').click();
+    await page.locator('.ds-view--add').getByRole('radio', { name: 'Pendientes' }).click();
+    const genres = page.getByRole('combobox', { name: 'Géneros' });
+    const names = ['Romance', 'Comedia', 'Sobrenatural', 'Acción', 'Recuentos de la vida', 'Drama', 'Escolar'];
+    for (const name of names) {
+      await genres.fill(name);
+      await genres.press('Enter');
+    }
+    await expect(page.locator('.ds-f--genres .ds-name')).toHaveCount(names.length);
+    await page.getByPlaceholder('Ej.: Monster').focus();
+    const spills = () =>
+      page.locator('.ds-form__grid .ds-f').evaluateAll((cells) =>
+        cells
+          .filter((cell) => {
+            const end = cell.getBoundingClientRect().bottom;
+            return [...cell.querySelectorAll('input, select, .ds-name')].some(
+              (part) => part.getBoundingClientRect().bottom > end + 1
+            );
+          })
+          .map((cell) => cell.className)
+      );
+    await expect.poll(spills).toEqual([]);
+    await page.screenshot({ path: test.info().outputPath('genres.png') });
+  });
+}

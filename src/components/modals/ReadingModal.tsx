@@ -86,11 +86,6 @@ export function ReadingModal({
         </>
       }
     >
-      {romaji && (
-        <SheetNotes icon="otherTitles" title={t('otherTitles')}>
-          {romaji}
-        </SheetNotes>
-      )}
       <div className="ds-acts">
         {chapterUrl && <ActionRow icon="book" label={t('readChapter', { n: chapter ?? '' })} href={chapterUrl} />}
         <ActionRow icon="pen" label={t('editFacts')} onClick={onEdit} />
@@ -98,6 +93,11 @@ export function ReadingModal({
         {onDelete && <ActionRow icon="trash" label={t('delete')} onClick={onDelete} />}
         {url && <ActionRow icon="globe" label={t('seeOnMangaUpdates')} href={url} />}
       </div>
+      {romaji && (
+        <SheetNotes icon="otherTitles" title={t('otherTitles')}>
+          {romaji}
+        </SheetNotes>
+      )}
     </SeriesSheet>
   );
 }

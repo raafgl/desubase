@@ -1259,8 +1259,18 @@ section + section > .ds-found {
 .ds-form :is(.ds-f--license, .ds-f--genres) input {
   font-size: 18px !important;
 }
-.ds-f--genres .ds-name {
-  font-size: 18px;
+.ds-form .ds-f--genres .ds-name {
+  font-size: 17px !important;
+}
+.ds-f--genres .ds-names__all {
+  gap: 0 8px;
+}
+@media (min-width: 1280px) {
+  /* Three rows of genres fit without pushing the form down. */
+  .ds-f--genres .ds-name button {
+    width: 26px;
+    height: 26px;
+  }
 }
 @media (min-width: 1024px) {
   /* The shelves above. */
@@ -1273,7 +1283,7 @@ section + section > .ds-found {
     grid-template-rows: auto auto 1fr 1fr 1.7fr;
   }
   .ds-view--add .ds-form__grid:has(.ds-f--link):has(.ds-f--state) {
-    grid-template-rows: auto auto repeat(3, 1fr);
+    grid-template-rows: auto auto repeat(3, minmax(max-content, 1fr));
   }
 }
 @media (max-width: 767px) {
@@ -1534,6 +1544,11 @@ section + section > .ds-found {
   .ds-view--add .ds-f--title input {
     font-size: 40px !important;
   }
+  /* With many genres it grows a little instead of squeezing the rest. */
+  .ds-view--add .ds-shelves ~ form .ds-form:has(.ds-f--genres) {
+    height: auto;
+    min-height: var(--fh);
+  }
   .ds-view--add .ds-f--notes textarea {
     height: 0;
     min-height: 48px;
@@ -1570,6 +1585,9 @@ section + section > .ds-found {
   }
   .ds-view--add .ds-form__grid:has(.ds-f--link):has(.ds-f--notes) {
     grid-template-rows: repeat(4, auto) minmax(0, 1fr);
+  }
+  .ds-view--add .ds-form__grid:has(.ds-f--link):has(.ds-f--state) {
+    grid-template-rows: max-content max-content repeat(3, auto);
   }
 }
 @media (min-width: 768px) and (max-width: 1279px) {
@@ -1733,16 +1751,16 @@ section + section > .ds-found {
 
 /* ---- what can be done with a series, besides the footer ---- */
 .ds-detail .ds-cells {
-  /* When there is nothing in between, both share the line. */
+  /* It shares the line with what can be done. */
   margin-bottom: -1px;
 }
 .ds-acts {
   display: grid;
   grid-template-columns: 1fr 1fr;
   flex: none;
-  margin-top: auto;
   overflow: hidden;
-  border-top: 1px solid var(--fg);
+  border: solid var(--fg);
+  border-width: 1px 0;
 }
 .ds-acts > .ds-act {
   /* One more, so that its line falls under the edge. */
@@ -1781,7 +1799,6 @@ section + section > .ds-found {
     grid-template-rows: auto repeat(3, 1fr);
   }
 }
-/* So that they are in sight without scrolling. */
 @media (min-width: 768px) {
   .ds-detail .ds-cells > * {
     padding-block: 14px;

@@ -79,6 +79,11 @@ export function PendingModal({
         </>
       }
     >
+      <div className="ds-acts">
+        <ActionRow icon="pen" label={t('editFacts')} onClick={onEdit} />
+        {onDelete && <ActionRow icon="trash" label={t('delete')} onClick={onDelete} />}
+        {url && <ActionRow icon="globe" label={t('seeOnMangaUpdates')} href={url} />}
+      </div>
       {genres && (
         <SheetNotes icon="genres" title={t('genres')}>
           {genres.map((genre) => genreName(genre, language)).join(', ')}
@@ -94,11 +99,6 @@ export function PendingModal({
           {awards.map((award) => awardName(award, language)).join('\n')}
         </SheetNotes>
       )}
-      <div className="ds-acts">
-        <ActionRow icon="pen" label={t('editFacts')} onClick={onEdit} />
-        {onDelete && <ActionRow icon="trash" label={t('delete')} onClick={onDelete} />}
-        {url && <ActionRow icon="globe" label={t('seeOnMangaUpdates')} href={url} />}
-      </div>
     </SeriesSheet>
   );
 }
