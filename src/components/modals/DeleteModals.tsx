@@ -51,8 +51,8 @@ export function DeleteAllModal({ count, synced, onConfirm, onCancel }: DeleteAll
   const [busy, setBusy] = useState(false);
   return (
     <ConfirmModal
-      title={t('deleteAll')}
-      confirmLabel={t(busy ? 'deleting' : 'deleteAll')}
+      title={t('deleteRead')}
+      confirmLabel={t(busy ? 'deleting' : 'deleteRead')}
       confirmIcon="trash"
       busy={busy}
       onCancel={onCancel}
@@ -65,7 +65,7 @@ export function DeleteAllModal({ count, synced, onConfirm, onCancel }: DeleteAll
         {t('deleteAllQuestion')} {synced && t('deleteAllSynced')}
       </p>
       <div className="ds-kv">
-        <span>{t('exportAll')}</span>
+        <span>{t('shelfRead')}</span>
         <b>{countSeries(t, count)}</b>
       </div>
     </ConfirmModal>

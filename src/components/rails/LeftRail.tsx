@@ -24,6 +24,8 @@ interface LeftRailProps {
   onOpenChange: (open: boolean) => void;
   /** What the series on screen are grouped by. */
   field: GroupField;
+  /** Whether the shelf has nothing to filter, only an order. */
+  onlySorts: boolean;
   /** Whether some series are left out. */
   restricted: boolean;
   /** Shows them all again, in the same order. */
@@ -44,6 +46,7 @@ export function LeftRail({
   open,
   onOpenChange,
   field,
+  onlySorts,
   restricted,
   onReset,
   viewMode,
@@ -66,20 +69,20 @@ export function LeftRail({
       side="left"
       open={open}
       onClose={() => onOpenChange(false)}
-      label={t('filtersAndSort')}
+      label={t(onlySorts ? 'sort' : 'filtersAndSort')}
       head={
         <>
           <button
             type="button"
             onClick={() => onOpenChange(!open)}
             aria-expanded={open}
-            aria-label={t(open ? 'closeFilters' : 'openFilters')}
+            aria-label={t(onlySorts ? (open ? 'closeSort' : 'openSort') : open ? 'closeFilters' : 'openFilters')}
             disabled={!inDatabase}
             className="ds-rail__cell ui-hover"
           >
-            <Icon name="sliders" />
+            <Icon name={onlySorts ? 'sort' : 'sliders'} />
             {restricted && <i className="ds-dot" aria-hidden="true" />}
-            <span className="ds-rail__lab">{t('filters')}</span>
+            <span className="ds-rail__lab">{t(onlySorts ? 'sort' : 'filters')}</span>
             <Icon name="close" className="ml-auto" />
           </button>
           <button
@@ -133,7 +136,7 @@ export function LeftRail({
         </section>
       )}
       <section className="ds-g">
-        <GroupHead n={choosesColumns ? 2 : 1}>{t('filtersAndSort')}</GroupHead>
+        <GroupHead n={choosesColumns ? 2 : 1}>{t(onlySorts ? 'sort' : 'filtersAndSort')}</GroupHead>
         {children}
       </section>
     </Rail>

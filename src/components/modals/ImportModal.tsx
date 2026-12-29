@@ -40,7 +40,8 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
     if (!plan || busy) return;
     setBusy('importing');
     try {
-      notify(t('noticeImported', { n: await applyImport(plan, mode) }));
+      const n = await applyImport(plan, mode);
+      notify(t(plan.shelves ? 'noticeCopyImported' : 'noticeImported', { n }));
       onClose();
     } catch (problem) {
       console.error('[desubase] Import failed', problem);
@@ -49,7 +50,7 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
     }
   };
 
-  const nothingNew = mode === 'add' && !plan?.added.length;
+  const nothingNew = mode === 'add' && !plan?.added.length && !plan?.undecided;
 
   return (
     <Modal
@@ -131,6 +132,13 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
                 onClick={() => setMode('replace')}
               />
             </div>
+            {plan.shelves && (
+              <p className="ds-note">
+                {mode === 'replace'
+                  ? t('importShelvesReplace')
+                  : t(plan.undecided ? 'importShelvesAdd' : 'importShelvesNothing', { n: plan.undecided })}
+              </p>
+            )}
             {mode === 'replace' && <p className="ds-note">{t('importReplaceSafe')}</p>}
           </>
         ) : (

@@ -12,6 +12,8 @@ interface PendingModalProps extends SeriesSheetProps {
   onDrop: () => void;
   onRecover: () => void;
   onEdit: () => void;
+  /** Only for the ones added in the app. */
+  onDelete?: () => void;
 }
 
 export function PendingModal({
@@ -22,6 +24,7 @@ export function PendingModal({
   onDrop,
   onRecover,
   onEdit,
+  onDelete,
   ...sheet
 }: PendingModalProps) {
   const { t, language } = useTranslation();
@@ -38,18 +41,13 @@ export function PendingModal({
           <Fact name={t('demography')}>{series.demography}</Fact>
           <Fact name={t('licenseEs')}>{series.licenseEs ?? t('licenseNone')}</Fact>
           <Fact name={t('licenseEn')}>{series.licenseEn ?? t('licenseNone')}</Fact>
-          <Fact name={t('genres')}>
-            {genres
-              ?.slice(0, 3)
-              .map((genre) => genreName(genre, language))
-              .join(', ')}
-          </Fact>
+          <Fact name={t('publisher')}>{series.publisher}</Fact>
           <Fact name="MangaDex">{t(series.mangadex ? 'mangadexChapters' : 'mangadexNo')}</Fact>
         </>
       }
       footer={
         <>
-          <button type="button" onClick={onBegin} className="ui-hover">
+          <button type="button" onClick={onBegin} className={dropped ? 'ui-hover' : 'is-main'}>
             <Icon name="book" />
             {t('beginReading')}
           </button>
@@ -57,13 +55,16 @@ export function PendingModal({
             <Icon name="check" />
             {t('alreadyRead')}
           </button>
-          <button type="button" onClick={dropped ? onRecover : onDrop} className="ui-hover">
+          <button type="button" onClick={dropped ? onRecover : onDrop} className={dropped ? 'is-main' : 'ui-hover'}>
             <Icon name={dropped ? 'restore' : 'close'} />
             {t(dropped ? 'recover' : 'drop')}
           </button>
         </>
       }
     >
+      {genres && (
+        <SheetNotes title={t('genres')}>{genres.map((genre) => genreName(genre, language)).join(', ')}</SheetNotes>
+      )}
       {otherTitles.length > 0 && <SheetNotes title={t('otherTitles')}>{otherTitles.join('\n')}</SheetNotes>}
       {awards && (
         <SheetNotes title={t('awards')}>{awards.map((award) => awardName(award, language)).join('\n')}</SheetNotes>
@@ -72,6 +73,11 @@ export function PendingModal({
         <button type="button" onClick={onEdit} className="ds-link">
           {t('editFacts')}
         </button>
+        {onDelete && (
+          <button type="button" onClick={onDelete} className="ds-link">
+            {t('delete')}
+          </button>
+        )}
         {url && (
           <a href={url} target="_blank" rel="noopener noreferrer" className="ds-link">
             {t('seeOnMangaUpdates')}

@@ -45,6 +45,8 @@ function useFocusTrap(ref: RefObject<HTMLElement | null>, active: boolean) {
 
 export interface ModalProps {
   title: string;
+  /** What the header shows when the title is already in the body. */
+  heading?: string;
   icon?: IconName;
   size?: string;
   className?: string;
@@ -60,6 +62,7 @@ export interface ModalProps {
 /** Shell of every modal. Mount it inside an AnimatePresence. */
 export function Modal({
   title,
+  heading,
   icon,
   size = 'max-w-xl',
   className = '',
@@ -89,7 +92,8 @@ export function Modal({
         {...panelMotion}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={titleId}
+        aria-labelledby={heading ? undefined : titleId}
+        aria-label={heading && title}
         tabIndex={-1}
         className={`ds-modal ${className} w-full ${size} bg-transparent border border-[#fffcef] overflow-hidden flex flex-col my-auto relative text-[#fffcef]`}
       >
@@ -101,7 +105,7 @@ export function Modal({
         </div>
         <div className="ds-band ds-band--head ds-head">
           {icon && <Icon name={icon} />}
-          <h2 id={titleId}>{title}</h2>
+          <h2 id={titleId}>{heading ?? title}</h2>
           {headCells}
           {closable && (
             <button type="button" onClick={onClose} className="ds-x ui-hover" aria-label={t('close')}>

@@ -266,12 +266,16 @@ export function openGithubStore({ owner, repo, token }: GithubConfig): RemoteSto
       await wait(LOOKUP_POLL_MS);
       const response = await call(`/contents/lookups/found/${name}.json`, { raw: true }).catch(() => null);
       if (!response?.ok) continue;
-      const answer: { series?: LookupResult['series']; cover?: boolean; error?: 'missing' | 'failed' } =
+      const answer: Partial<Omit<LookupResult, 'cover'>> & { cover?: boolean; error?: 'missing' | 'failed' } =
         await response.json();
       if (!answer.series) throw new LookupError(answer.error ?? 'failed');
       const image =
         answer.cover && (await call(`/contents/lookups/found/${name}.img`, { raw: true }).catch(() => null));
-      return { series: answer.series, cover: image && image.ok ? await image.blob() : undefined };
+      return {
+        series: answer.series,
+        reading: answer.reading,
+        cover: image && image.ok ? await image.blob() : undefined,
+      };
     }
     throw new LookupError('slow');
   }

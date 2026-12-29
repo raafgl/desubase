@@ -113,6 +113,10 @@ export const SeriesCard: ComponentType<SeriesItemProps> = memo((item: SeriesItem
             )}
           </p>
         </div>
+        {/* What the strip says when the mouse is over the cover. */}
+        <p className="series-card__more" title={publisher}>
+          <span className="font-mono">{year || '—'}</span> {publisher}
+        </p>
       </div>
     </div>
   );

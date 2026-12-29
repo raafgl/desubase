@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useTranslation } from '../../i18n';
-import { DEFAULT_FILTER, isDefaultFilter } from '../../lib/query';
+import { DEFAULT_FILTER, isDefaultFilter, isRestricted } from '../../lib/query';
 import { uniqueSorted } from '../../lib/text';
 import { DEMOGRAPHIES, type Manga, type MangaFilter, type SortField } from '../../types';
 import { ActionRow } from '../ui/Menu';
@@ -96,7 +96,11 @@ export function ReadFilters({ mangas, filter, onChange }: ReadFiltersProps) {
         </FoldRow>
       )}
       {!isDefaultFilter(filter) && (
-        <ActionRow icon="close" label={t('resetFilters')} onClick={() => onChange(DEFAULT_FILTER)} />
+        <ActionRow
+          icon="close"
+          label={t(isRestricted(filter) ? 'resetFilters' : 'resetSort')}
+          onClick={() => onChange(DEFAULT_FILTER)}
+        />
       )}
     </>
   );

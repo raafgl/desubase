@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, useCallback, useContext, useLayoutEffect, useMemo, useState } from 'react';
+import { readSetting, writeSetting } from '../lib/storage';
 import { type Language, STRINGS, type StringKey } from './strings';
 
 export type { Language, StringKey };
@@ -15,12 +16,13 @@ interface LanguageValue {
 
 const LanguageContext = createContext<LanguageValue | null>(null);
 
+const isLanguage = (code: string | null | undefined): code is Language => !!code && code in STRINGS;
+
+/** The one chosen here or, until then, the first the browser asks for that the app speaks. */
 function readLanguage(): Language {
-  try {
-    return localStorage.getItem(KEY) === 'es' ? 'es' : 'en';
-  } catch {
-    return 'en';
-  }
+  const saved = readSetting(KEY);
+  if (isLanguage(saved)) return saved;
+  return navigator.languages.map((code) => code.slice(0, 2).toLowerCase()).find(isLanguage) ?? 'es';
 }
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
@@ -32,11 +34,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   const setLanguage = useCallback((next: Language) => {
     setState(next);
-    try {
-      localStorage.setItem(KEY, next);
-    } catch {
-      /* private browsing: the choice lasts for this visit */
-    }
+    writeSetting(KEY, next);
   }, []);
 
   const t = useCallback<Translate>(
@@ -55,5 +53,8 @@ export function useTranslation() {
 }
 
 /** "1 serie", "12 series". */
-export const countSeries = (t: Translate, n: number) => `${n} ${t(n === 1 ? 'seriesOne' : 'series')}`;
-export const countVolumes = (t: Translate, n: number) => `${n} ${t(n === 1 ? 'volumeOne' : 'volumeMany')}`;
+/** 1392 -> 1.392. Not for years. */
+export const withThousands = (t: Translate, n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, t('thousands'));
+export const countSeries = (t: Translate, n: number) => `${withThousands(t, n)} ${t(n === 1 ? 'seriesOne' : 'series')}`;
+export const countVolumes = (t: Translate, n: number) =>
+  `${withThousands(t, n)} ${t(n === 1 ? 'volumeOne' : 'volumeMany')}`;

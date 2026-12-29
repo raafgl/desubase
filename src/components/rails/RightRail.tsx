@@ -1,5 +1,6 @@
 import type { SyncState } from '../../data/sync';
 import { type StringKey, type Translate, useTranslation } from '../../i18n';
+import { applyUpdate } from '../../lib/update';
 import { setTheme, useThemeChoice } from '../../lib/theme';
 import { useView } from '../../lib/view';
 import type { ItemsPerPage, MenuModal } from '../../types';
@@ -37,6 +38,8 @@ interface RightRailProps {
   onItemsPerPage: (n: ItemsPerPage) => void;
   sync: SyncState;
   lastChange: number;
+  /** There is a newer version, ready to be opened. */
+  updateReady: boolean;
   onOpenModal: (modal: MenuModal) => void;
 }
 
@@ -51,6 +54,7 @@ export function RightRail({
   onItemsPerPage,
   sync,
   lastChange,
+  updateReady,
   onOpenModal,
 }: RightRailProps) {
   const { t, language, setLanguage } = useTranslation();
@@ -156,6 +160,7 @@ export function RightRail({
       </section>
       <section className="ds-g">
         <GroupHead n={2}>{t('data')}</GroupHead>
+        {updateReady && <ActionRow icon="refresh" label={t('updateApp')} onClick={applyUpdate} />}
         <ActionRow icon="cloud" label={t('sync')} onClick={() => onOpenModal('sync')} />
         <ActionRow icon="download" label={t('exportData')} onClick={() => onOpenModal('export')} />
         <ActionRow icon="upload" label={t('importData')} onClick={() => onOpenModal('import')} />
@@ -165,7 +170,7 @@ export function RightRail({
       </section>
       <section className="ds-g ds-g--end">
         <GroupHead n={3}>{t('dangerZone')}</GroupHead>
-        <ActionRow icon="trash" label={t('deleteAll')} onClick={() => onOpenModal('deleteAll')} />
+        <ActionRow icon="trash" label={t('deleteRead')} onClick={() => onOpenModal('deleteAll')} />
       </section>
     </Rail>
   );

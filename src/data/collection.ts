@@ -122,15 +122,6 @@ export async function replaceCollection(mangas: Manga[]) {
   );
 }
 
-export async function restoreSnapshot(fileName: string) {
-  const snapshot = await db.backups.get(fileName);
-  if (!snapshot) throw new Error('missing');
-  const mangas: Manga[] = JSON.parse(snapshot.data);
-  if (!Array.isArray(mangas)) throw new Error('invalid');
-  await takeSnapshot('restore');
-  await replaceCollection(mangas);
-}
-
 /* ------------------------------------------------------------------ */
 /* Maintenance                                                         */
 /* ------------------------------------------------------------------ */

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { countSeries, countVolumes, useTranslation } from '../../i18n';
-import type { Manga } from '../../types';
+import { countSeries, countVolumes, useTranslation, withThousands } from '../../i18n';
+import type { Manga, MangaFilter } from '../../types';
 import { Icon } from '../ui/Icon';
 import { GroupHead } from '../ui/Menu';
 import { Modal } from '../ui/Modal';
@@ -37,30 +37,53 @@ const Bar = ({ share }: { share: number }) => (
   </div>
 );
 
-export function StatisticsModal({ mangas, onClose }: { mangas: Manga[]; onClose: () => void }) {
+interface StatisticsModalProps {
+  /** The series read: the others have nothing to count yet. */
+  mangas: Manga[];
+  /** Goes to the series behind a figure. */
+  onFilter: (limits: Partial<MangaFilter>) => void;
+  onPublisher: (publisher: string) => void;
+  onClose: () => void;
+}
+
+export function StatisticsModal({ mangas, onFilter, onPublisher, onClose }: StatisticsModalProps) {
   const { t, language } = useTranslation();
   const [showAll, setShowAll] = useState(false);
 
   const stats = useMemo(() => {
     const scores = Array<number>(11).fill(0);
     for (const manga of mangas) scores[Math.min(10, Math.max(0, Math.round(manga.score)))]++;
+    /** The ones without that fact do not make a group. */
+    const known = (factOf: (manga: Manga) => string | undefined) =>
+      tally(
+        mangas.filter((manga) => factOf(manga)?.trim()),
+        (manga) => factOf(manga)!.trim()
+      );
     return {
       scores,
       volumes: sum(mangas.map((manga) => manga.volumes)),
       average: mangas.length ? sum(mangas.map((manga) => manga.score)) / mangas.length : null,
-      demographies: tally(mangas, (manga) => manga.demography?.trim() || t('none')),
-      publishers: tally(mangas, (manga) => manga.publisher?.trim() || t('none')),
+      demographies: known((manga) => manga.demography),
+      publishers: known((manga) => manga.publisher),
       years: tally(mangas, (manga) => String(manga.readingYear)).sort((a, b) => Number(b.name) - Number(a.name)),
     };
-  }, [mangas, t]);
+  }, [mangas]);
 
   const number = (value: number, digits = 0) =>
-    value.toLocaleString(language, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    digits
+      ? value.toLocaleString(language, { minimumFractionDigits: digits, maximumFractionDigits: digits })
+      : withThousands(t, value);
   const percent = (count: number) =>
     (count / mangas.length).toLocaleString(language, { style: 'percent', maximumFractionDigits: 1 });
 
-  const share = (item: Tally, highest: number, withScore: boolean) => (
-    <div key={item.name}>
+  const share = (item: Tally, highest: number, withScore: boolean, open: () => void) => (
+    <button
+      key={item.name}
+      type="button"
+      onClick={open}
+      title={t('filterBy', { name: item.name })}
+      className="ds-stat ui-hover"
+    >
       <div className="ds-cell2">
         <b title={item.name}>{item.name}</b>
         <span>
@@ -78,13 +101,13 @@ export function StatisticsModal({ mangas, onClose }: { mangas: Manga[]; onClose:
         <span>{countSeries(t, item.count)}</span>
         <span>{countVolumes(t, item.volumes)}</span>
       </div>
-    </div>
+    </button>
   );
 
   const publishers = showAll ? stats.publishers : stats.publishers.slice(0, TOP);
 
   return (
-    <Modal title={t('statistics')} icon="chart" size="max-w-4xl" onClose={onClose}>
+    <Modal title={t('statisticsRead')} icon="chart" size="max-w-4xl" onClose={onClose}>
       <div className="ds-body" data-lenis-prevent>
         <dl className="ds-cells ds-cells--3 ds-kpi">
           <div>
@@ -110,11 +133,18 @@ export function StatisticsModal({ mangas, onClose }: { mangas: Manga[]; onClose:
               <div className="ds-dist">
                 {stats.scores
                   .map((count, score) => (
-                    <div key={score}>
+                    <button
+                      key={score}
+                      type="button"
+                      disabled={!count}
+                      onClick={() => onFilter({ minScore: score, maxScore: score })}
+                      aria-label={`${t('score')} ${score}: ${countSeries(t, count)}`}
+                      className="ds-stat ui-hover"
+                    >
                       <b>{score}</b>
                       <Bar share={count / Math.max(...stats.scores)} />
                       <span>{count}</span>
-                    </div>
+                    </button>
                   ))
                   .reverse()}
               </div>
@@ -124,7 +154,9 @@ export function StatisticsModal({ mangas, onClose }: { mangas: Manga[]; onClose:
                 {t('demography')}
               </GroupHead>
               <div className="ds-cells ds-cells--2">
-                {stats.demographies.map((item) => share(item, stats.demographies[0].count, false))}
+                {stats.demographies.map((item) =>
+                  share(item, stats.demographies[0].count, false, () => onFilter({ demographies: [item.name] }))
+                )}
               </div>
             </section>
             <section className="ds-g">
@@ -132,7 +164,7 @@ export function StatisticsModal({ mangas, onClose }: { mangas: Manga[]; onClose:
                 {t('publisher')}
               </GroupHead>
               <div className="ds-cells ds-cells--2">
-                {publishers.map((item) => share(item, stats.publishers[0].count, true))}
+                {publishers.map((item) => share(item, stats.publishers[0].count, true, () => onPublisher(item.name)))}
               </div>
               {stats.publishers.length > TOP && (
                 <button
@@ -152,10 +184,16 @@ export function StatisticsModal({ mangas, onClose }: { mangas: Manga[]; onClose:
               <GroupHead n={4}>{t('seriesByYear')}</GroupHead>
               <div className="ds-cells ds-cells--4">
                 {stats.years.map((year) => (
-                  <div key={year.name} className="ds-cell2">
+                  <button
+                    key={year.name}
+                    type="button"
+                    onClick={() => onFilter({ minYear: Number(year.name), maxYear: Number(year.name) })}
+                    title={t('filterBy', { name: year.name })}
+                    className="ds-stat ds-cell2 ui-hover"
+                  >
                     <b className="font-mono">{year.name}</b>
                     <span>{year.count}</span>
-                  </div>
+                  </button>
                 ))}
               </div>
             </section>

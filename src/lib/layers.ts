@@ -39,11 +39,14 @@ function enter(layer: Layer) {
   notify();
 }
 
+let goingBack = 0;
 function leave(layer: Layer) {
   stack.splice(stack.indexOf(layer), 1);
   notify();
-  // One layer often opens right after another closes: only go back if none did.
-  setTimeout(() => !stack.length && hasEntry() && window.history.back(), 250);
+  // One layer often opens right after another closes: only go back if none did. And only once
+  // when several close together, because a second step back would leave the app.
+  clearTimeout(goingBack);
+  goingBack = window.setTimeout(() => !stack.length && hasEntry() && window.history.back(), 250);
 }
 
 /** Registers a layer while `open`. `onClose` may decide to stay open. */

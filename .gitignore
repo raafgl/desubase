@@ -7,3 +7,5 @@ coverage/
 .env*
 !.env.example
 library-*.json
+test-results/
+playwright-report/

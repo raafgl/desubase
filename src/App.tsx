@@ -21,14 +21,17 @@ import { hasDraft, keepDraft, readDraft } from './data/draft';
 import {
   adoptCover,
   beginPending,
+  deleteAdded,
   dropPending,
+  markChapter,
   markRead,
   markUpToDate,
   recoverPending,
   savePending,
+  type Undo,
   usePending,
 } from './data/pending';
-import { useSyncState } from './data/sync';
+import { type SyncState, useSyncState } from './data/sync';
 import { usePersistentState } from './hooks/usePersistentState';
 import { useSection } from './hooks/useSection';
 import { useSmoothScroll } from './hooks/useSmoothScroll';
@@ -45,7 +48,8 @@ import {
   pendingInputOf,
 } from './lib/mangaForm';
 import { notify } from './lib/notices';
-import { pendingOf } from './lib/pending';
+import { keepPlace, type Place, readPlace } from './lib/place';
+import { progressOf, pendingOf } from './lib/pending';
 import { sameTitle } from './lib/text';
 import {
   buildSegments,
@@ -64,6 +68,7 @@ import {
 } from './lib/query';
 import { plain, uniqueSorted } from './lib/text';
 import { useMode } from './lib/theme';
+import { applyUpdate, useUpdateReady } from './lib/update';
 import { ViewContext } from './lib/view';
 import type {
   GridColumns,
@@ -88,6 +93,7 @@ const modals = {
   delete: () => import('./components/modals/DeleteModals'),
   export: () => import('./components/modals/ExportModal'),
   import: () => import('./components/modals/ImportModal'),
+  index: () => import('./components/modals/IndexModal'),
   backups: () => import('./components/modals/BackupsModal'),
   maintenance: () => import('./components/modals/MaintenanceModal'),
   statistics: () => import('./components/modals/StatisticsModal'),
@@ -101,6 +107,7 @@ const DeleteModal = lazy(() => modals.delete().then((m) => ({ default: m.DeleteM
 const DeleteAllModal = lazy(() => modals.delete().then((m) => ({ default: m.DeleteAllModal })));
 const ExportModal = lazy(() => modals.export().then((m) => ({ default: m.ExportModal })));
 const ImportModal = lazy(() => modals.import().then((m) => ({ default: m.ImportModal })));
+const IndexModal = lazy(() => modals.index().then((m) => ({ default: m.IndexModal })));
 const BackupsModal = lazy(() => modals.backups().then((m) => ({ default: m.BackupsModal })));
 const MaintenanceModal = lazy(() => modals.maintenance().then((m) => ({ default: m.MaintenanceModal })));
 const StatisticsModal = lazy(() => modals.statistics().then((m) => ({ default: m.StatisticsModal })));
@@ -109,7 +116,9 @@ const SyncModal = lazy(() => modals.sync().then((m) => ({ default: m.SyncModal }
 /** The modal on screen. `list` has the ids that "previous" and "next" go through. */
 type ModalState =
   | { name: 'detail' | 'edit' | 'delete' | 'replaceDraft'; id: string; list: string[]; fromDetail: boolean }
-  | { name: MenuModal | 'allUpToDate' };
+  | { name: MenuModal | 'allUpToDate' | 'index' }
+  /** What was searched is going to the form, where there is another series already. */
+  | { name: 'replaceDraftWith'; title: string };
 
 /** Colour of the browser's own bars, taken from the side lanes. */
 const BROWSER_COLORS = {
@@ -127,23 +136,25 @@ const parsePerPage = (saved: string | null): ItemsPerPage => (saved === 'all' ? 
 export function App() {
   const { t } = useTranslation();
   const { status, mangas, retry } = useCollection();
-  const { available, pending, dropped, reading } = usePending(mangas);
+  const { available, pending, dropped, reading, loaded: shelvesLoaded } = usePending(mangas);
   const boot = useBoot();
   const sync = useSyncState();
   const mode = useMode();
+  const updateReady = useUpdateReady();
 
   const [viewMode, setViewMode] = usePersistentState('manga_db_view_mode', parseViewMode);
   const [columns, setColumns] = usePersistentState('manga_db_grid_columns', parseColumns);
   const [perPage, savePerPage] = usePersistentState('manga_db_items_per_page', parsePerPage);
-  const [filter, setFilter] = useState<MangaFilter>(DEFAULT_FILTER);
-  const [chosenShelf, setShelf] = useState<Shelf>('read');
-  const [pendingFilter, setPendingFilter] = useState<PendingFilter>(DEFAULT_PENDING_FILTER);
-  const [readingFilter, setReadingFilter] = useState<ReadingFilter>(DEFAULT_READING_FILTER);
-  const [wantedPage, setPage] = useState(1);
+  const [start] = useState(readPlace);
+  const [filter, setFilter] = useState<MangaFilter>(start.filter);
+  const [chosenShelf, setShelf] = useState<Shelf>(start.shelf);
+  const [pendingFilter, setPendingFilter] = useState<PendingFilter>(start.pendingFilter);
+  const [readingFilter, setReadingFilter] = useState<ReadingFilter>(start.readingFilter);
+  const [wantedPage, setPage] = useState(start.page);
   const [wantedGroup, setWantedGroup] = useState<string | null>(null);
   const [openRail, setOpenRail] = useState<'left' | 'right' | null>(null);
   const [modal, setModal] = useState<ModalState | null>(null);
-  const [searchMemory, setSearchMemory] = useState<SearchMemory>({ query: '', shown: 36 });
+  const [searchMemory, setSearchMemory] = useState<SearchMemory>(start.search);
   const [searchCount, setSearchCount] = useState(0);
   const cancelAdd = useRef(() => {});
   /** What the form of "Edit" started with. */
@@ -152,7 +163,29 @@ export function App() {
   const layerOpen = useAnyLayerOpen();
   const scroll = useSmoothScroll(layerOpen);
   const scroller = useRef(scroll);
-  const { view, go, settle } = useSection(scroller);
+  const { view, go, settle } = useSection(scroller, start);
+
+  const place = useRef<Omit<Place, 'scroll'>>(start);
+  place.current = {
+    view,
+    shelf: chosenShelf,
+    filter,
+    readingFilter,
+    pendingFilter,
+    page: wantedPage,
+    search: searchMemory,
+  };
+  useEffect(() => {
+    // A phone may close the app without another word once it is out of sight.
+    const keep = () => keepPlace({ ...place.current, scroll: window.scrollY });
+    const keepHidden = () => document.visibilityState === 'hidden' && keep();
+    window.addEventListener('pagehide', keep);
+    document.addEventListener('visibilitychange', keepHidden);
+    return () => {
+      window.removeEventListener('pagehide', keep);
+      document.removeEventListener('visibilitychange', keepHidden);
+    };
+  }, []);
 
   useEffect(() => {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', BROWSER_COLORS[mode][view]);
@@ -163,6 +196,26 @@ export function App() {
   useEffect(() => {
     if (boot.failed) notify(t('libraryFailed'), 'error');
   }, [boot.failed]);
+  useEffect(() => {
+    if (updateReady) notify(t('updateReady'), 'info', { label: t('update'), run: applyUpdate, stays: true });
+  }, [updateReady]);
+
+  /** What is wrong with the sync. It holds while another round tries again. */
+  const [syncProblem, setSyncProblem] = useState<SyncState['problem']>();
+  useEffect(() => {
+    if (sync.problem) setSyncProblem(sync.problem);
+    else if (sync.status !== 'syncing') setSyncProblem(undefined);
+  }, [sync.problem, sync.status]);
+  useEffect(() => {
+    if (!syncProblem) return;
+    notify(t(syncProblem === 'full' ? 'problemFull' : 'noticeSyncProblem'), 'error', {
+      label: t('check'),
+      run: () => {
+        setOpenRail(null);
+        setModal({ name: 'sync' });
+      },
+    });
+  }, [syncProblem]);
   useEffect(() => {
     // Fetches the modals in advance, so that opening one never waits for its code.
     const timer = setTimeout(() => Object.values(modals).forEach((load) => void load()), 2500);
@@ -220,6 +273,17 @@ export function App() {
     setPage(n);
     scroll.to(0);
   };
+  /** From the index of phones and tablets, once it no longer holds the page still. */
+  const jump = useRef<() => void>(null);
+  const jumpTo = (action: () => void) => {
+    jump.current = action;
+    setModal(null);
+  };
+  useEffect(() => {
+    if (layerOpen) return;
+    jump.current?.();
+    jump.current = null;
+  }, [layerOpen]);
   const goToSegment = (segment: Segment) => {
     setPage(segment.page);
     setWantedGroup(segment.key);
@@ -259,6 +323,12 @@ export function App() {
     if (series && !manga) setModal(null);
   }, [series, manga]);
 
+  const shelfNameOf = (one: Manga) => {
+    if (!pendingOf(one)) return 'shelfRead';
+    if (progressOf(one)) return 'shelfReading';
+    return dropped.some(({ id }) => id === one.id) ? 'shelfDropped' : 'shelfPending';
+  };
+
   const closeModal = useCallback(() => setModal(null), []);
   /** Cancelling an edit or a deletion goes back to the series it started from. */
   const backToDetail = () => setModal(series?.fromDetail ? { ...series, name: 'detail' } : null);
@@ -274,9 +344,26 @@ export function App() {
       url ? pendingOf(other)?.url === url : sameTitle(other.title, values.title) && other.authors === values.authors
     )?.id;
   };
+  /** The one that has just left "Leyendo" or "Pendientes". Its sheet opens as soon as the collection has it. */
+  const [arrival, setArrival] = useState('');
+  useEffect(() => {
+    if (!arrival || !byId.has(arrival)) return;
+    setArrival('');
+    const ids = visibleIds.current;
+    // The filters may leave it out.
+    setModal({ name: 'detail', id: arrival, list: ids.includes(arrival) ? ids : [arrival], fromDetail: false });
+  }, [arrival, byId]);
+
   const add = async (values: FormValues) => {
     const { shelf: target } = values;
-    if (target === 'read') return save(mangaOf(values), values.pendingId || sameSeries(values));
+    if (target === 'read') {
+      const id = await save(mangaOf(values), values.pendingId || sameSeries(values));
+      if (!id) return false;
+      setShelf('read');
+      setPage(1);
+      if (values.pendingId) setArrival(id);
+      return true;
+    }
     try {
       await savePending(pendingInputOf(values), target, sameSeries(values));
       const name = values.title.trim();
@@ -299,7 +386,7 @@ export function App() {
   };
   const saveEdit = async (values: FormValues) => {
     if (!manga) return false;
-    if (values.shelf === 'read') return save({ ...mangaOf(values), id: manga.id });
+    if (values.shelf === 'read') return !!(await save({ ...mangaOf(values), id: manga.id }));
     const input = pendingInputOf(values);
     // The catalogue keeps giving its cover while it is not replaced.
     const isNew = values.coverImage !== editing.current?.coverImage;
@@ -314,22 +401,22 @@ export function App() {
     }
   };
 
+  /** Returns its id, or nothing when it could not be saved. */
   const save = async (input: MangaInput, pendingId = '') => {
     try {
       const { id } = await saveManga(input);
       if (pendingId)
         await markRead(pendingId, id).catch((error) => console.error('[desubase] Not marked as read', error));
       notify(t('noticeSaved', { name: input.title }));
-      return true;
+      return id;
     } catch (error) {
       console.error('[desubase] Saving failed', error);
       notify(t('noticeSaveError'), 'error');
-      return false;
     }
   };
   const remove = async (target: Manga) => {
     try {
-      await deleteManga(target.id);
+      await (pendingOf(target) ? deleteAdded : deleteManga)(target.id);
       notify(t('noticeDeleted', { name: target.title }), 'info');
       setModal(null);
     } catch (error) {
@@ -361,15 +448,32 @@ export function App() {
     if (series && hasDraft() && readDraft().pendingId !== target.id) setModal({ ...series, name: 'replaceDraft' });
     else void startReading(target);
   };
+  const undoing = (undo: Undo, after = () => {}) => ({
+    label: t('undo'),
+    run: () => {
+      undo().then(after, (error) => {
+        console.error('[desubase] The decision was not taken back', error);
+        notify(t('noticeSaveError'), 'error');
+      });
+    },
+  });
+  /** `goesOn`: shows the next one of the list, to go through many of them. */
   const decide = async (
     target: PendingManga,
     decision: typeof dropPending,
-    notice: 'noticeDropped' | 'noticeRecovered' | 'noticeBegun'
+    notice: 'noticeDropped' | 'noticeRecovered' | 'noticeBegun',
+    goesOn = false
   ) => {
     try {
-      await decision(target.id);
-      notify(t(notice, { name: target.title }), 'info');
-      setModal(null);
+      const undo = await decision(target.id);
+      const next = goesOn && siblings[position + 1];
+      const back = () =>
+        goesOn &&
+        series &&
+        // Not over something else that was opened meanwhile.
+        setModal((current) => (current && current.name !== 'detail' ? current : { ...series, id: target.id }));
+      notify(t(notice, { name: target.title }), 'info', undoing(undo, back));
+      setModal(series && next ? { ...series, id: next } : null);
     } catch (error) {
       console.error('[desubase] The decision was not saved', error);
       notify(t('noticeSaveError'), 'error');
@@ -387,10 +491,19 @@ export function App() {
   );
   const catchUp = async (targets: PendingManga[], notice: string) => {
     try {
-      await markUpToDate(targets.map((target) => target.pending));
-      notify(notice);
+      const undo = await markUpToDate(targets.map((target) => target.pending));
+      notify(notice, 'success', undoing(undo));
     } catch (error) {
       console.error('[desubase] The chapters were not marked', error);
+      notify(t('noticeSaveError'), 'error');
+    }
+  };
+
+  const setChapter = async (target: PendingManga, chapter: string) => {
+    try {
+      await markChapter(target.id, chapter);
+    } catch (error) {
+      console.error('[desubase] The chapter was not saved', error);
       notify(t('noticeSaveError'), 'error');
     }
   };
@@ -401,6 +514,17 @@ export function App() {
     setOpenRail(null);
     go(next);
   };
+  /** From a search without results to the form, with the title written. */
+  const startAdding = (title: string) => {
+    if (title) keepDraft({ ...emptyForm(), shelf, title });
+    setModal(null);
+    go('add');
+  };
+  const askToAdd = (title: string) => {
+    if (title && hasDraft() && !sameTitle(readDraft().title, title)) setModal({ name: 'replaceDraftWith', title });
+    else if (hasDraft()) go('add');
+    else startAdding(title);
+  };
   const showAuthor = (author: string) => {
     setModal(null);
     setSearchMemory({ query: author, shown: 36 });
@@ -409,6 +533,7 @@ export function App() {
   };
   const showFiltered = (limits: Partial<MangaFilter>) => {
     setModal(null);
+    setOpenRail(null);
     setShelf('read');
     changeFilter({ ...DEFAULT_FILTER, ...limits });
     go('database', { fromTop: true });
@@ -419,7 +544,8 @@ export function App() {
   };
 
   const lastChange = useMemo(() => mangas.reduce((latest, item) => Math.max(latest, revOf(item)), 0), [mangas]);
-  const isWaiting = !mangas.length && (status === 'loading' || !boot.done);
+  const isWaiting =
+    (!mangas.length && (status === 'loading' || !boot.done)) || (chosenShelf !== 'read' && !shelvesLoaded);
 
   /** Why the shelf has nothing to show, and what to do about it. */
   const renderEmpty = () => {
@@ -513,11 +639,12 @@ export function App() {
           mangas={mangas}
           reading={reading}
           pending={pending}
+          dropped={dropped}
           viewMode={viewMode}
           columns={columns}
           memory={searchMemory}
           onOpen={openFromSearch}
-          onAdd={() => go('add')}
+          onAdd={askToAdd}
         />
       );
     }
@@ -543,6 +670,7 @@ export function App() {
                 reading: available.reading ? reading.length : undefined,
                 pending: available.pending ? pending.length : undefined,
               }}
+              fresh={reading.filter(({ progress }) => progress?.fresh).length}
               onPick={changeShelf}
             />
           )
@@ -552,12 +680,20 @@ export function App() {
     );
   };
 
+  /** The form only holds one series at a time. */
+  const renderReplaceDraft = (onConfirm: () => void, onCancel: () => void) => (
+    <ConfirmModal title={t('replaceDraftTitle')} confirmLabel={t('goOn')} onCancel={onCancel} onConfirm={onConfirm}>
+      <p className="ds-p">{t('replaceDraftText', { name: readDraft().title.trim() || t('replaceDraftUntitled') })}</p>
+    </ConfirmModal>
+  );
+
   const renderModal = () => {
     if (!modal) return null;
     if ('id' in modal) {
       if (!manga) return null;
       const sheet = {
         manga,
+        shelf: t(shelfNameOf(manga)),
         position,
         total: siblings.length,
         onStep: stepDetail,
@@ -577,18 +713,14 @@ export function App() {
       }
       const unread = pendingOf(manga) && (manga as PendingManga);
       if (unread && modal.name === 'replaceDraft') {
-        return (
-          <ConfirmModal
-            title={t('replaceDraftTitle')}
-            confirmLabel={t('goOn')}
-            onCancel={() => setModal({ ...modal, name: 'detail' })}
-            onConfirm={() => void startReading(unread)}
-          >
-            <p className="ds-p">
-              {t('replaceDraftText', { name: readDraft().title.trim() || t('replaceDraftUntitled') })}
-            </p>
-          </ConfirmModal>
+        return renderReplaceDraft(
+          () => void startReading(unread),
+          () => setModal({ ...modal, name: 'detail' })
         );
+      }
+      const askToDelete = () => setModal({ ...modal, name: 'delete', fromDetail: true });
+      if (modal.name === 'delete') {
+        return <DeleteModal manga={manga} onConfirm={() => remove(manga)} onCancel={backToDetail} />;
       }
       if (unread?.progress) {
         return (
@@ -597,9 +729,11 @@ export function App() {
             series={unread.pending}
             progress={unread.progress}
             onUpToDate={() => void catchUp([unread], t('noticeUpToDate', { name: unread.title }))}
+            onChapter={(chapter) => void setChapter(unread, chapter)}
             onFinish={() => askToRead(unread)}
             onReturn={() => decide(unread, recoverPending, 'noticeRecovered')}
             onEdit={() => void openEdit(unread)}
+            onDelete={unread.added ? askToDelete : undefined}
           />
         );
       }
@@ -611,31 +745,29 @@ export function App() {
             dropped={dropped.includes(unread)}
             onBegin={() => decide(unread, beginPending, 'noticeBegun')}
             onRead={() => askToRead(unread)}
-            onDrop={() => decide(unread, dropPending, 'noticeDropped')}
-            onRecover={() => decide(unread, recoverPending, 'noticeRecovered')}
+            onDrop={() => decide(unread, dropPending, 'noticeDropped', true)}
+            onRecover={() => decide(unread, recoverPending, 'noticeRecovered', true)}
             onEdit={() => void openEdit(unread)}
+            onDelete={unread.added ? askToDelete : undefined}
           />
         );
       }
-      switch (modal.name) {
-        case 'detail':
-          return (
-            <DetailModal
-              {...sheet}
-              onEdit={() => {
-                editing.current = formOf(manga);
-                setModal({ ...modal, name: 'edit', fromDetail: true });
-              }}
-              onDelete={() => setModal({ ...modal, name: 'delete', fromDetail: true })}
-              onPublisher={showPublisher}
-              onYear={(year) => showFiltered({ minYear: year, maxYear: year })}
-            />
-          );
-        case 'delete':
-          return <DeleteModal manga={manga} onConfirm={() => remove(manga)} onCancel={backToDetail} />;
-      }
+      return (
+        <DetailModal
+          {...sheet}
+          onEdit={() => {
+            editing.current = formOf(manga);
+            setModal({ ...modal, name: 'edit', fromDetail: true });
+          }}
+          onDelete={askToDelete}
+          onPublisher={showPublisher}
+          onYear={(year) => showFiltered({ minYear: year, maxYear: year })}
+        />
+      );
     }
     switch (modal.name) {
+      case 'replaceDraftWith':
+        return renderReplaceDraft(() => startAdding(modal.title), closeModal);
       case 'allUpToDate':
         return (
           <ConfirmModal
@@ -650,6 +782,18 @@ export function App() {
             <p className="ds-p">{t('allUpToDateText', { n: behind.length })}</p>
           </ConfirmModal>
         );
+      case 'index':
+        return (
+          <IndexModal
+            title={t(field)}
+            segments={segments}
+            onSegment={(segment) => jumpTo(() => goToSegment(segment))}
+            page={page}
+            pages={pages}
+            onPage={(n) => jumpTo(() => changePage(n))}
+            onClose={closeModal}
+          />
+        );
       case 'sync':
         return <SyncModal sync={sync} onClose={closeModal} />;
       case 'export':
@@ -661,7 +805,9 @@ export function App() {
       case 'maintenance':
         return <MaintenanceModal mangas={mangas} onClose={closeModal} />;
       case 'statistics':
-        return <StatisticsModal mangas={mangas} onClose={closeModal} />;
+        return (
+          <StatisticsModal mangas={mangas} onFilter={showFiltered} onPublisher={showPublisher} onClose={closeModal} />
+        );
       case 'deleteAll':
         return (
           <DeleteAllModal count={mangas.length} synced={!!sync.place} onConfirm={removeAll} onCancel={closeModal} />
@@ -682,11 +828,13 @@ export function App() {
           count={mangas.length}
           addFormId={ADD_FORM_ID}
           onCancelAdd={() => cancelAdd.current()}
+          onIndex={segments.length > 1 || pages > 1 ? () => setModal({ name: 'index' }) : undefined}
         />
         <LeftRail
           open={openRail === 'left'}
           onOpenChange={(open) => setOpenRail(open ? 'left' : null)}
           field={field}
+          onlySorts={shelf === 'reading'}
           restricted={restricted}
           onReset={resetLimits}
           viewMode={viewMode}
@@ -724,13 +872,16 @@ export function App() {
           onItemsPerPage={changePerPage}
           sync={sync}
           lastChange={lastChange}
+          updateReady={updateReady}
           onOpenModal={(name) => setModal({ name })}
         />
         <div className="flex-1 flex flex-col min-h-screen lg:pl-[72px] lg:pr-[72px]">
           <Header
             filtered={!isDefault}
+            onlySorts={shelf === 'reading'}
             viewMode={viewMode}
             onViewModeChange={setViewMode}
+            alert={syncProblem ? t('syncProblem') : updateReady ? t('updateReady') : undefined}
             onHome={() => {
               setPage(1);
               go('database', { fromTop: true });

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import { type StringKey, useTranslation } from '../../i18n';
+import { type StringKey, useTranslation, withThousands } from '../../i18n';
 import { genreName } from '../../lib/pending';
-import { DEFAULT_PENDING_FILTER, isDefaultPendingFilter } from '../../lib/query';
+import { DEFAULT_PENDING_FILTER, isDefaultPendingFilter, isPendingRestricted } from '../../lib/query';
 import type { PendingFilter, PendingManga, PendingSortField, VolumeRange } from '../../types';
 import { ActionRow } from '../ui/Menu';
 import { Checks, Choice, FoldRow, SortRow, useFoldRows } from './FilterRows';
@@ -123,11 +123,15 @@ export function PendingFilters({ series, dropped, filter, onChange }: PendingFil
       ])}
       <ActionRow
         icon={filter.dropped ? 'arrow-left' : 'trash'}
-        label={filter.dropped ? t('seePending') : `${t('seeDropped')} (${dropped})`}
+        label={filter.dropped ? t('seePending') : `${t('seeDropped')} (${withThousands(t, dropped)})`}
         onClick={() => change({ dropped: !filter.dropped })}
       />
       {!isDefaultPendingFilter(filter) && (
-        <ActionRow icon="close" label={t('resetFilters')} onClick={() => onChange(DEFAULT_PENDING_FILTER)} />
+        <ActionRow
+          icon="close"
+          label={t(isPendingRestricted(filter) ? 'resetFilters' : 'resetSort')}
+          onClick={() => onChange(DEFAULT_PENDING_FILTER)}
+        />
       )}
     </>
   );

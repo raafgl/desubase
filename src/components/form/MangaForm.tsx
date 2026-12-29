@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { type StringKey, useTranslation } from '../../i18n';
 import { type FieldName, LAST_YEAR } from '../../lib/mangaForm';
 import { GENRES, genreCalled, genreName, pendingOf, STATUS_NAMES } from '../../lib/pending';
@@ -45,7 +46,7 @@ interface MangaFormProps {
   form: ReturnType<typeof useMangaForm>;
   onSubmit: () => void;
   mangas: Manga[];
-  /** The series being edited, which is not a duplicate of itself. */
+  /** The series being edited. */
   editingId?: string;
   /** Goes before the fields. */
   children?: ReactNode;
@@ -55,11 +56,14 @@ interface MangaFormProps {
 export function MangaForm({ id, form, onSubmit, mangas, editingId, children }: MangaFormProps) {
   const { t, language } = useTranslation();
   const { values, errors, set } = form;
+  const isNarrow = useMediaQuery('(max-width: 767px)');
   const isRead = values.shelf === 'read';
   const publishers = uniqueSorted(mangas.map((manga) => manga.publisher));
   const authors = uniqueSorted(mangas.flatMap((manga) => splitAuthors(manga.authors)));
+  // Neither the one being edited nor the one that is moving to the collection is a duplicate of itself.
+  const itself = [editingId, values.pendingId];
   const duplicate =
-    values.title.trim() && mangas.find((manga) => manga.id !== editingId && sameTitle(manga.title, values.title));
+    values.title.trim() && mangas.find((manga) => !itself.includes(manga.id) && sameTitle(manga.title, values.title));
 
   const props = (name: FieldName) => ({
     id: fieldId(name),
@@ -89,9 +93,11 @@ export function MangaForm({ id, form, onSubmit, mangas, editingId, children }: M
       }}
     >
       <div className="ds-form">
+        {/* On a phone, what fills in the rest is the first thing. */}
+        {isNarrow && children}
         <CoverField value={values.coverImage} onChange={(coverImage) => set('coverImage', coverImage)} />
         <div className="ds-form__grid">
-          {children}
+          {!isNarrow && children}
           <Field name="title" label={t('title')} className="title" error={errors.title}>
             <input
               type="text"

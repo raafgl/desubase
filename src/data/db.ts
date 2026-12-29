@@ -14,11 +14,14 @@ export type SnapshotReason = 'manual' | 'daily' | 'import' | 'restore' | 'delete
 export interface SnapshotRecord {
   fileName: string;
   createdAt: string;
+  /** Series read. */
   itemCount: number;
   sizeBytes: number;
   /** Absent in copies made before automatic snapshots existed. */
   reason?: SnapshotReason;
-  /** JSON array of series. */
+  /** Whether it has the three shelves. Older copies only have the series read. */
+  complete?: boolean;
+  /** JSON. Read it with `parseSnapshot`. */
   data: string;
 }
 

@@ -11,5 +11,10 @@
   const prefersDark =
     host === 'dark' || host === 'light' ? host === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   root.dataset.mode = choice === 'dark' || (choice === 'auto' && prefersDark) ? 'dark' : 'light';
-  root.dataset.view = 'database';
+  // After a reload, the section that was open. Keep it in step with src/lib/place.ts.
+  try {
+    root.dataset.view = JSON.parse(sessionStorage.getItem('desubase-visit')).view || 'database';
+  } catch {
+    root.dataset.view = 'database';
+  }
 })();
