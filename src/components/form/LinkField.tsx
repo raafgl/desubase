@@ -1,6 +1,7 @@
 import { type KeyboardEvent, useState } from 'react';
-import { isSeriesLink, startLookup, useLookup } from '../../data/lookup';
+import { startLookup, useLookup } from '../../data/lookup';
 import { type StringKey, useTranslation } from '../../i18n';
+import { isSeriesLink } from '../../lib/links';
 import type { Shelf } from '../../types';
 
 const PROBLEMS = { missing: 'lookupMissing', failed: 'lookupFailed', slow: 'lookupSlow' } as const;

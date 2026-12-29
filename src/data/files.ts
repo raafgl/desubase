@@ -95,16 +95,10 @@ const cell = (manga: Manga, key: ColumnKey): string | number => {
   return manga[key] ?? '';
 };
 
-async function buildTable(mangas: Manga[], language: 'es' | 'en') {
-  const xlsx = await import('xlsx');
-  const rows = [
-    COLUMNS.map((column) => column.header[language]),
-    ...mangas.map((m) => COLUMNS.map((c) => cell(m, c.key))),
-  ];
-  const sheet = xlsx.utils.aoa_to_sheet(rows);
-  sheet['!cols'] = COLUMNS.map((column) => ({ wch: column.width }));
-  return { xlsx, sheet };
-}
+const tableOf = (mangas: Manga[], language: 'es' | 'en') => [
+  COLUMNS.map((column) => column.header[language]),
+  ...mangas.map((manga) => COLUMNS.map((column) => cell(manga, column.key))),
+];
 
 /** The JSON file with the three shelves. The one with only some series read is a plain list. */
 interface FullCopy extends Decisions {
@@ -139,17 +133,17 @@ async function buildFullCopy(mangas: Manga[]): Promise<Blob> {
 
 const BUILDERS: Record<FileFormat, (mangas: Manga[], language: 'es' | 'en') => Promise<Blob>> = {
   async xlsx(mangas, language) {
-    const { xlsx, sheet } = await buildTable(mangas, language);
-    const book = xlsx.utils.book_new();
-    xlsx.utils.book_append_sheet(book, sheet, language === 'es' ? 'Colección' : 'Collection');
-    return new Blob([xlsx.write(book, { type: 'array', bookType: 'xlsx' })], {
+    const { writeXlsx } = await import('./spreadsheet');
+    const widths = COLUMNS.map((column) => column.width);
+    const file = writeXlsx(language === 'es' ? 'Colección' : 'Collection', tableOf(mangas, language), widths);
+    return new Blob([file as Uint8Array<ArrayBuffer>], {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     });
   },
   async csv(mangas, language) {
-    const { xlsx, sheet } = await buildTable(mangas, language);
+    const { writeCsv } = await import('./spreadsheet');
     // Without the byte-order mark, Excel reads accents as other characters.
-    return new Blob(['\ufeff', xlsx.utils.sheet_to_csv(sheet)], { type: 'text/csv;charset=utf-8' });
+    return new Blob(['\ufeff', writeCsv(tableOf(mangas, language))], { type: 'text/csv;charset=utf-8' });
   },
   async json(mangas) {
     return new Blob([JSON.stringify(await selfContained(mangas), null, 2)], { type: 'application/json' });
@@ -269,13 +263,15 @@ async function readRows(file: File): Promise<{ rows: RawSeries[]; shelves?: Shel
     if (!Array.isArray(list)) throw new ImportError('notSeries');
     return { rows: list.filter(isObject), shelves: list === parsed ? undefined : shelvesOf(parsed as RawSeries) };
   }
-  const xlsx = await import('xlsx');
-  const book =
-    extension === 'csv'
-      ? xlsx.read(decodeText(buffer), { type: 'string', raw: true })
-      : xlsx.read(buffer, { type: 'array' });
-  const sheet = book.Sheets[book.SheetNames[0]];
-  return { rows: sheet ? xlsx.utils.sheet_to_json<RawSeries>(sheet) : [] };
+  const { readCsv, readXlsx } = await import('./spreadsheet');
+  const [headings = [], ...lines] =
+    extension === 'csv' ? readCsv(decodeText(buffer)) : readXlsx(new Uint8Array(buffer));
+  const rows = lines
+    .filter((line) => line.some((value) => value !== ''))
+    .map((line) =>
+      Object.fromEntries(headings.flatMap((heading, i) => (heading === '' ? [] : [[String(heading), line[i] ?? '']])))
+    );
+  return { rows };
 }
 
 export interface ImportPlan {

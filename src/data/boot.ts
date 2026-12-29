@@ -1,9 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import { moveInlineCovers, pruneCovers } from './covers';
-import { loadDraft } from './draft';
+import { hasDraft, loadDraft } from './draft';
 import { libraryPending, loadLibrary, markLibraryDone } from './library';
+import { startOfferedLink } from './lookup';
 import { takeDailySnapshot } from './snapshots';
-import { startSync } from './sync';
+import { canLookUp, startSync } from './sync';
 
 export interface BootState {
   /** Until it is done, an empty collection may only mean that it has not arrived yet. */
@@ -43,6 +44,8 @@ const attempt = async (name: string, task: () => Promise<unknown>) => {
 export async function boot() {
   await attempt('Moving covers', moveInlineCovers);
   const synced = startSync();
+  // With another series in the form, whoever shared it decides when to replace it.
+  if (canLookUp() && !hasDraft()) startOfferedLink();
   if (libraryPending()) {
     const count = await Promise.race([synced, new Promise<number>((done) => setTimeout(done, FIRST_SYNC_MS, 0))]);
     if (count) markLibraryDone();

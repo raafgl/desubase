@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { clearDraft, hasDraft, keepDraft, readDraft } from '../../data/draft';
 import { forgetLookup, useLookup } from '../../data/lookup';
 import { useTranslation } from '../../i18n';
+import { asWritten } from '../../lib/authors';
+import { entry } from '../../lib/entry';
 import { emptyForm, fillForm, type FormValues, isBlank } from '../../lib/mangaForm';
 import { viewMotion } from '../../lib/motion';
 import type { Manga, Shelf } from '../../types';
@@ -12,6 +14,9 @@ import { useMangaForm } from '../form/useMangaForm';
 import { Shelves } from '../series/Shelves';
 import { ConfirmModal } from '../ui/Modal';
 import { SectionBand } from '../ui/SectionBand';
+
+/** Where a link shared from another app usually goes. */
+const sharedShelf = () => (typeof entry.shared === 'object' ? entry.shared.shelf : undefined);
 
 export const ADD_FORM_ID = 'add-series-form';
 
@@ -32,7 +37,7 @@ interface AddViewProps {
 
 export function AddView({ mangas, shelf, canChoose, canLookUp, onSave, onLeave, cancelRef }: AddViewProps) {
   const { t } = useTranslation();
-  const form = useMangaForm(() => (hasDraft() ? readDraft() : { ...emptyForm(), shelf }));
+  const form = useMangaForm(() => (hasDraft() ? readDraft() : { ...emptyForm(), shelf: sharedShelf() ?? shelf }));
   const [saving, setSaving] = useState(false);
   const [asking, setAsking] = useState(false);
 
@@ -42,9 +47,13 @@ export function AddView({ mangas, shelf, canChoose, canLookUp, onSave, onLeave, 
   useEffect(() => keepDraft(form.values), [form.values]);
   useEffect(() => {
     if (lookup.status !== 'found') return;
-    reset((values) => fillForm(values, lookup.series, lookup.coverImage, lookup.reading));
+    const authors = asWritten(
+      lookup.series.authors,
+      mangas.map((manga) => manga.authors)
+    );
+    reset((values) => fillForm(values, { ...lookup.series, authors }, lookup.coverImage, lookup.reading));
     forgetLookup();
-  }, [lookup, reset]);
+  }, [lookup, reset, mangas]);
 
   const save = async () => {
     if (saving) return;

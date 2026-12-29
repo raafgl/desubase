@@ -1,5 +1,6 @@
 import type { MainView, MangaFilter, PendingFilter, ReadingFilter, Shelf } from '../types';
 import { DEFAULT_FILTER, DEFAULT_PENDING_FILTER, DEFAULT_READING_FILTER } from './query';
+import { entry } from './entry';
 import { readSetting, writeSetting } from './storage';
 
 /**
@@ -56,13 +57,13 @@ export function readPlace(): Place {
     withSaved(name, withSaved(name, usual, lasting[name]), visit[name]);
   const search = visit.search as Place['search'] | undefined;
   return {
-    view: visit.view === 'add' || visit.view === 'search' ? visit.view : 'database',
+    view: entry.view ?? (visit.view === 'add' || visit.view === 'search' ? visit.view : 'database'),
     shelf: SHELVES.find((shelf) => shelf === lasting.shelf) ?? 'read',
     filter: filterOf('filter', DEFAULT_FILTER),
     readingFilter: filterOf('readingFilter', DEFAULT_READING_FILTER),
     pendingFilter: filterOf('pendingFilter', DEFAULT_PENDING_FILTER),
     page: Number(visit.page) || 1,
-    scroll: Number(visit.scroll) || 0,
+    scroll: entry.view ? 0 : Number(visit.scroll) || 0,
     search: { query: search?.query ?? '', shown: search?.shown ?? 36 },
   };
 }

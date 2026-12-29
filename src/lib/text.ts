@@ -8,6 +8,12 @@ export const plain = (value: unknown) =>
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
 
+/** Long vowels are written in several ways: "Yuugo", "Yūgo" and "Yugo" are the same name. */
+export const loose = (value: unknown) =>
+  plain(value)
+    .replace(/ou|oh(?![aeiou])|oo/g, 'o')
+    .replace(/uu/g, 'u');
+
 const AUTHOR_SEPARATOR = /\s*[,;/&]+\s*(?:(?:y|e|and|&)\s+)?|\s+(?:y|e|and)\s+/i;
 
 export const splitAuthors = (authors: string | undefined) =>
@@ -45,7 +51,7 @@ export const buildSearchIndex = (mangas: Manga[]): SearchEntry[] =>
   mangas.map((manga) => ({
     manga,
     title: plain(`${manga.title} ${manga.originalTitle ?? ''}`).trim(),
-    authors: plain(manga.authors),
+    authors: loose(manga.authors),
     publisher: plain(
       [manga.publisher, pendingOf(manga)?.licenseEs, pendingOf(manga)?.licenseEn].filter(Boolean).join(' ')
     ),
@@ -63,12 +69,13 @@ const startsWord = (text: string, word: string) => {
 };
 
 function wordScore(entry: SearchEntry, word: string) {
+  const name = loose(word);
   if (startsWord(entry.title, word)) return 60;
-  if (startsWord(entry.authors, word)) return 40;
+  if (startsWord(entry.authors, name)) return 40;
   if (entry.title.includes(word)) return 25;
   if (startsWord(entry.publisher, word)) return 20;
   if (entry.facts.has(word)) return 18;
-  if (entry.authors.includes(word)) return 12;
+  if (entry.authors.includes(name)) return 12;
   // A short fragment inside a long note says little, so notes match from the start of a word.
   if (word.length > 2 && startsWord(entry.notes, word)) return 4;
   return 0;
@@ -91,7 +98,7 @@ export function searchMangas(index: SearchEntry[], query: string): Manga[] {
       score += points;
     }
     if (!score) continue;
-    if (entry.title === phrase || entry.authors === phrase) score += 200;
+    if (entry.title === phrase || entry.authors === loose(phrase)) score += 200;
     else if (entry.title.startsWith(phrase)) score += 100;
     hits.push({ manga: entry.manga, score });
   }

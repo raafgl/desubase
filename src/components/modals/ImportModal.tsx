@@ -83,7 +83,7 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
         <input
           ref={input}
           type="file"
-          accept=".json,.csv,.xlsx,.xls"
+          accept=".json,.csv,.xlsx"
           aria-label={t('chooseFile')}
           tabIndex={-1}
           onChange={(event) => {

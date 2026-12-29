@@ -70,10 +70,10 @@ export const formOf = (manga: Manga): FormValues => ({
 });
 
 /** Everything the catalogue knows, so that usually only the score is left to choose. */
-export const formOfPending = ({ pending }: PendingManga, coverImage: string): FormValues => ({
+export const formOfPending = ({ pending, authors }: PendingManga, coverImage: string): FormValues => ({
   ...emptyForm(),
   title: pending.titleEn ?? pending.title,
-  authors: pending.authors,
+  authors,
   volumes: String(pending.volumes || 1),
   demography: pending.demography ?? '',
   publisher: pending.publisher ?? '',

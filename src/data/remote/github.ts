@@ -22,6 +22,8 @@ export interface GithubConfig {
   owner: string;
   repo: string;
   token: string;
+  /** The day the key stops working, as "2027-12-24". GitHub does not tell it to web pages. */
+  expires?: string;
 }
 
 const API = 'https://api.github.com';
