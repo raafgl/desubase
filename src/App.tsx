@@ -133,7 +133,7 @@ const parsePerPage = (saved: string | null): ItemsPerPage => (saved === 'all' ? 
 export function App() {
   const { t } = useTranslation();
   const { status, mangas, retry } = useCollection();
-  const { available, pending, dropped, reading, names, loaded: shelvesLoaded } = usePending(mangas);
+  const { available, pending, dropped, reading, names, findSame, loaded: shelvesLoaded } = usePending(mangas);
   const boot = useBoot();
   const sync = useSyncState();
   const mode = useMode();
@@ -316,12 +316,12 @@ export function App() {
     [series, siblings, position]
   );
 
-  /** The one on another shelf that this one is: the link leads to it, or they share title. */
+  /** The ones on the other shelves that are this one, by its link or by any of its titles. */
   const sameSeries = (values: FormValues) => {
-    const { url } = factsFound(values);
-    return notRead.find((other) =>
-      url ? pendingOf(other)?.url === url : sameTitle(other.title, values.title) && other.authors === values.authors
-    )?.id;
+    const { title, authors } = values;
+    const facts = factsFound(values);
+    // What was found also has its own title, which may have been changed in the form.
+    return findSame({ ...facts, title, authors, names: [...(facts.names ?? []), facts.title ?? ''] });
   };
   /** The one that has just left "Leyendo" or "Pendientes". Its sheet opens as soon as the collection has it. */
   const [arrival, setArrival] = useState('');
@@ -336,7 +336,9 @@ export function App() {
   const add = async (values: FormValues) => {
     const { shelf: target } = values;
     if (target === 'read') {
-      const id = await save(mangaOf(values), values.pendingId || sameSeries(values));
+      // Once read, it is on no other shelf.
+      const others = [values.pendingId, ...sameSeries(values)].filter(Boolean);
+      const id = await save(mangaOf(values), [...new Set(others)]);
       if (!id) return false;
       setShelf('read');
       setPage(1);
@@ -344,7 +346,8 @@ export function App() {
       return true;
     }
     try {
-      await savePending(pendingInputOf(values), target, sameSeries(values));
+      const same = sameSeries(values).find((id) => byId.has(id));
+      await savePending(pendingInputOf(values), target, same);
       const name = values.title.trim();
       notify(t('noticeAdded', { shelf: t(target === 'reading' ? 'shelfReading' : 'shelfPending'), name }));
       setShelf(target);
@@ -390,11 +393,11 @@ export function App() {
   };
 
   /** Returns its id, or nothing when it could not be saved. */
-  const save = async (input: MangaInput, pendingId = '') => {
+  const save = async (input: MangaInput, pendingIds: string[] = []) => {
     try {
       const { id } = await saveManga(input);
-      if (pendingId)
-        await markRead(pendingId, id).catch((error) => console.error('[desubase] Not marked as read', error));
+      if (pendingIds.length)
+        await markRead(pendingIds, id).catch((error) => console.error('[desubase] Not marked as read', error));
       notify(t('noticeSaved', { name: input.title }));
       return id;
     } catch (error) {
