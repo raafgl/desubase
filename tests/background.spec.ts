@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test';
-import { openApp } from './store';
 
 // The 3D logo is what is looked at here, so it needs WebGL, drawn without a graphics card.
 test.use({
@@ -10,9 +9,11 @@ test.use({
 });
 
 test('the 3D logo stays the same size when the address bar hides', async ({ page }) => {
-  await openApp(page);
+  test.slow();
+  // Drawn without a graphics card, everything takes long. The background needs no collection.
+  await page.goto('/');
   const canvas = page.locator('canvas');
-  await expect(canvas).toHaveCSS('opacity', '1', { timeout: 20_000 });
+  await expect(canvas).toHaveCSS('opacity', '1', { timeout: 60_000 });
   const size = () => canvas.evaluate((el: HTMLCanvasElement) => [el.width, el.height, el.clientHeight]);
   expect(await size()).toEqual([390, 844, 844]);
 
@@ -25,5 +26,5 @@ test('the 3D logo stays the same size when the address bar hides', async ({ page
 
   // A real change, such as turning the phone, is still followed.
   await page.setViewportSize({ width: 844, height: 390 });
-  await expect.poll(size).toEqual([844, 390, 390]);
+  await expect.poll(size, { timeout: 20_000 }).toEqual([844, 390, 390]);
 });
