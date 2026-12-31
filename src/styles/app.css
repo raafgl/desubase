@@ -1428,22 +1428,38 @@ section + section > .ds-found {
   /* It shares the line with what can be done. */
   margin-bottom: -1px;
 }
+/*
+ * What can be pressed is a solid cell, and what only informs lets the background
+ * through. The main one of each dialog, if there is one, goes in ink.
+ */
+:root {
+  --press: #fffcef;
+}
+html[data-mode='dark'],
+html[data-mode='dark'] [data-view] {
+  --press: color-mix(in srgb, #fffcef 20%, color-mix(in srgb, var(--deep) 78%, #0d0a1a));
+}
+.ds-acts > .ds-act,
+.ds-foot button:not(.is-main),
+.ds-form__acts button {
+  background: var(--press);
+}
+.ds-foot button:disabled {
+  background: transparent;
+}
 .ds-acts {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  /* The lines are what shows between the cells. */
+  gap: 1px;
   flex: none;
-  overflow: hidden;
   border: solid var(--fg);
   border-width: 1px 0;
+  background: var(--fg);
 }
 .ds-acts > .ds-act {
-  /* One more, so that its line falls under the edge. */
-  width: calc(100% + 1px);
-  min-height: 49px;
-  margin-bottom: -1px;
+  min-height: 52px;
   padding: 0 32px;
-  border-right: 1px solid var(--fg);
-  border-bottom: 1px solid var(--fg);
 }
 .ds-acts > :last-child:nth-child(odd) {
   grid-column: 1 / -1;
