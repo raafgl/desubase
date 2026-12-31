@@ -52,6 +52,8 @@ const SceneCanvas = ({ view, paused, onReadyChange }: SceneCanvasProps) => {
 
         const wake = () => scene.wake();
         const handlePointer = (event: PointerEvent) => {
+          // A finger is scrolling the page, not pointing at the logo.
+          if (event.pointerType === 'touch') return;
           scene.setPointer((event.clientX / innerWidth) * 2 - 1, (event.clientY / innerHeight) * 2 - 1);
           wake();
         };
@@ -105,7 +107,7 @@ const SceneCanvas = ({ view, paused, onReadyChange }: SceneCanvasProps) => {
 export const Background = memo(({ view, paused }: { view: MainView; paused: boolean }) => {
   const [ready, setReady] = useState(false);
   return (
-    <div className="fixed inset-0 pointer-events-none -z-10 overflow-hidden select-none" aria-hidden="true">
+    <div className="ds-backdrop pointer-events-none -z-10 overflow-hidden select-none" aria-hidden="true">
       {!ready && <ViewportMesh view={view} withNoise={false} />}
       <SceneCanvas view={view} paused={paused} onReadyChange={setReady} />
       <NoiseOverlay variant="page" />

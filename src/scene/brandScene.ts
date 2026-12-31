@@ -140,6 +140,8 @@ function createLogoGeometry() {
 export function createBrandScene({ canvas, view, reducedMotion, onFirstFrame, onLost }: BrandSceneOptions): BrandScene {
   const small = Math.min(window.innerWidth, window.innerHeight) < 700;
   const frameMs = 1000 / (small ? 30 : 45);
+  /** The logo leans with the scroll of a wheel. A flick of the finger would make it jump. */
+  const lean = window.matchMedia('(pointer: coarse)').matches ? 0 : 0.004;
 
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1 : 1.25));
@@ -218,9 +220,13 @@ export function createBrandScene({ canvas, view, reducedMotion, onFirstFrame, on
   camera.position.set(0, 0, 17);
   let width = 1;
   let height = 1;
+  // The canvas is measured, not the window: a phone's window changes height as the address bar comes and goes.
   const resize = () => {
-    width = window.innerWidth;
-    height = window.innerHeight;
+    const nextWidth = Math.max(1, canvas.clientWidth);
+    const nextHeight = Math.max(1, canvas.clientHeight);
+    if (nextWidth === width && nextHeight === height) return false;
+    width = nextWidth;
+    height = nextHeight;
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
@@ -229,6 +235,7 @@ export function createBrandScene({ canvas, view, reducedMotion, onFirstFrame, on
     const logoWidth = (width < 768 ? 0.96 : 0.62) * visibleHeight * camera.aspect;
     const scale = Math.min(logoWidth / 264, (0.7 * visibleHeight) / 223);
     logo.scale.set(scale, -scale, scale);
+    return true;
   };
   resize();
 
@@ -313,7 +320,7 @@ export function createBrandScene({ canvas, view, reducedMotion, onFirstFrame, on
       rig.position.set(0, 0.05, 0);
     } else {
       rig.rotation.set(
-        REST_POSE.x + Math.sin(time * 0.21) * 0.06 + pointer.y * 0.1 + scrollSpeed * 0.004,
+        REST_POSE.x + Math.sin(time * 0.21) * 0.06 + pointer.y * 0.1 + scrollSpeed * lean,
         REST_POSE.y + Math.sin(time * 0.17) * 0.22 + pointer.x * 0.16,
         REST_POSE.z + Math.sin(time * 0.13) * 0.025
       );
@@ -335,7 +342,10 @@ export function createBrandScene({ canvas, view, reducedMotion, onFirstFrame, on
   };
 
   const handleResize = () => {
-    resize();
+    if (!resize()) return;
+    // Resizing empties the canvas, so it is drawn again before anyone sees it.
+    paintField(0);
+    renderer.render(scene, camera);
     run(2);
   };
   window.addEventListener('resize', handleResize);
