@@ -1,9 +1,10 @@
 import { liveQuery } from 'dexie';
 import { useEffect, useMemo, useState } from 'react';
+import { renameAuthors, unifiedNames } from '../lib/authors';
 import { editsBetween, withEdits } from '../lib/pending';
 import { plain, splitAuthors } from '../lib/text';
 import type { Manga, OwnSeries, PendingManga, PendingSeries, Progress } from '../types';
-import { announceLocalChange } from './collection';
+import { announceLocalChange, readKeptAuthors } from './collection';
 import { prepareCovers, storeCover } from './covers';
 import { db, type PendingMark } from './db';
 
@@ -87,6 +88,8 @@ export interface PendingState {
   pending: PendingManga[];
   dropped: PendingManga[];
   reading: PendingManga[];
+  /** Authors written in another way elsewhere, or with the surname first, and how they should be. */
+  names: Map<string, string>;
 }
 
 function progressOf({ chapter }: PendingSeries, seen: string | undefined): Progress {
@@ -147,7 +150,18 @@ export function usePending(mangas: Manga[]): PendingState {
     return [[...catalogue, ...added].filter(isKept).map(complete), readingList.filter(isKept).map(complete)];
   }, [catalogue, readingList, own]);
 
+  const names = useMemo(() => {
+    const authorsOf = ({ manga }: CatalogueEntry) => manga.authors;
+    return unifiedNames(
+      mangas.map(({ authors }) => authors),
+      [...catalogued, ...listedReading].map(authorsOf),
+      readKeptAuthors()
+    );
+  }, [catalogued, listedReading, mangas]);
+
   const shelves = useMemo(() => {
+    /** Each author under one name on every shelf. */
+    const named = (manga: PendingManga) => ({ ...manga, authors: renameAuthors(manga.authors, names) });
     const markOf = new Map(marks.map((mark) => [mark.id, mark]));
     const inCollection = new Set(mangas.map((manga) => manga.id));
     const isRead = readMatcher(mangas);
@@ -166,7 +180,7 @@ export function usePending(mangas: Manga[]): PendingState {
     // A series can be on both lists, each with an id of its own. Being read wins.
     const pages = new Set<string | undefined>();
     const addReading = ({ manga }: CatalogueEntry) => {
-      reading.push({ ...manga, progress: progressOf(manga.pending, markOf.get(manga.id)?.chapter) });
+      reading.push({ ...named(manga), progress: progressOf(manga.pending, markOf.get(manga.id)?.chapter) });
       pages.add(manga.pending.url);
     };
     const known = new Set(catalogued.map((entry) => entry.manga.id));
@@ -179,7 +193,8 @@ export function usePending(mangas: Manga[]): PendingState {
       // One that came from the catalogue is only being read while its mark says so.
       if (known.has(id) && state !== 'reading') continue;
       if (state === 'pending' || state === 'dropped') {
-        if (!series.url || !catalogueUrls.has(series.url)) (state === 'dropped' ? dropped : pending).push(entry.manga);
+        if (!series.url || !catalogueUrls.has(series.url))
+          (state === 'dropped' ? dropped : pending).push(named(entry.manga));
         continue;
       }
       addReading(entry);
@@ -194,7 +209,7 @@ export function usePending(mangas: Manga[]): PendingState {
     for (const entry of catalogued) {
       const { id, pending: series } = entry.manga;
       if (isDone(entry) || (series.url && pages.has(series.url))) continue;
-      (markOf.get(id)?.state === 'dropped' ? dropped : pending).push(entry.manga);
+      (markOf.get(id)?.state === 'dropped' ? dropped : pending).push(named(entry.manga));
     }
     return {
       available: { pending: catalogued.length > 0, reading: listedReading.length > 0 || reading.length > 0 },
@@ -202,8 +217,8 @@ export function usePending(mangas: Manga[]): PendingState {
       dropped,
       reading,
     };
-  }, [catalogued, listedReading, own, marks, mangas]);
-  return { ...shelves, loaded };
+  }, [catalogued, listedReading, own, marks, mangas, names]);
+  return { ...shelves, names, loaded };
 }
 
 /* ------------------------------------------------------------------ */

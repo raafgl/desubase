@@ -61,10 +61,14 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
         plan && (
           <>
             <button type="button" onClick={() => input.current?.click()} disabled={busy !== null} className="ui-hover">
+              <Icon name="files" />
               {t('otherFile')}
             </button>
             <button type="button" onClick={run} disabled={busy !== null || nothingNew} className="is-main">
-              {busy === 'importing' && <Icon name="loader" className="animate-spin" />}
+              <Icon
+                name={busy === 'importing' ? 'loader' : 'upload'}
+                className={busy === 'importing' ? 'animate-spin' : ''}
+              />
               {t(busy === 'importing' ? 'importing' : mode === 'replace' ? 'importActionReplace' : 'importAction')}
             </button>
           </>
@@ -83,7 +87,7 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
         <input
           ref={input}
           type="file"
-          accept=".json,.csv,.xlsx,.xls"
+          accept=".json,.csv,.xlsx"
           aria-label={t('chooseFile')}
           tabIndex={-1}
           onChange={(event) => {

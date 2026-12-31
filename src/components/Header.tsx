@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useTranslation } from '../i18n';
 import { useView } from '../lib/view';
 import type { ViewMode } from '../types';
@@ -32,6 +33,13 @@ export function Header({
   const { t } = useTranslation();
   const view = useView();
   const switchLabel = t(viewMode === 'grid' ? 'switchToList' : 'switchToGrid');
+  useEffect(() => {
+    // Over the series, what stays at the top needs a surface.
+    const update = () => document.documentElement.classList.toggle('is-scrolled', window.scrollY > 4);
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, []);
   return (
     <header className="ds-top">
       <div>

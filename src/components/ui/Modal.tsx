@@ -125,6 +125,7 @@ interface ConfirmModalProps {
   confirmLabel: string;
   confirmIcon?: IconName;
   cancelLabel?: string;
+  cancelIcon?: IconName;
   busy?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
@@ -135,8 +136,9 @@ interface ConfirmModalProps {
 export function ConfirmModal({
   title,
   confirmLabel,
-  confirmIcon,
+  confirmIcon = 'check',
   cancelLabel,
+  cancelIcon = 'close',
   busy = false,
   onCancel,
   onConfirm,
@@ -153,12 +155,11 @@ export function ConfirmModal({
       footer={
         <>
           <button type="button" disabled={busy} onClick={onCancel} className="ui-hover">
+            <Icon name={cancelIcon} />
             {cancelLabel ?? t('cancel')}
           </button>
           <button type="button" disabled={busy} onClick={onConfirm} className="is-main">
-            {(busy || confirmIcon) && (
-              <Icon name={busy ? 'loader' : confirmIcon!} className={busy ? 'animate-spin' : ''} />
-            )}
+            <Icon name={busy ? 'loader' : confirmIcon} className={busy ? 'animate-spin' : ''} />
             {confirmLabel}
           </button>
         </>

@@ -4,17 +4,10 @@ import { useTranslation } from '../../i18n';
 import { useAnyLayerOpen } from '../../lib/layers';
 import { DUR, EASE, reducedMotion } from '../../lib/motion';
 import { dismissNotice, useNotice } from '../../lib/notices';
-import { useView } from '../../lib/view';
-import type { MainView, NoticeType } from '../../types';
+import type { NoticeType } from '../../types';
 import { Icon, type IconName } from './Icon';
 
 const ICONS: Record<NoticeType, IconName> = { success: 'success', error: 'alert', info: 'info' };
-
-const SURFACES: Record<MainView, string> = {
-  add: 'bg-[#f0867b]/95',
-  database: 'bg-[#7b75b4]/95',
-  search: 'bg-[#207686]/95',
-};
 
 /**
  * On phones and tablets notices go near the top. Over a modal, right below its
@@ -35,7 +28,6 @@ function useTop(noticeId: number | undefined) {
 
 export function NoticeBar() {
   const { t } = useTranslation();
-  const view = useView();
   const notice = useNotice();
   const top = useTop(notice?.id);
   return (
@@ -51,7 +43,7 @@ export function NoticeBar() {
             initial={{ opacity: 0, y: reducedMotion ? 0 : 16 }}
             animate={{ opacity: 1, y: 0, transition: { duration: DUR.scene, ease: EASE.reveal } }}
             exit={{ opacity: 0, transition: { duration: DUR.fast, ease: EASE.page } }}
-            className={`ds-notice pointer-events-auto ${SURFACES[view]}`}
+            className="ds-notice pointer-events-auto"
           >
             <Icon name={ICONS[notice.type]} />
             <p>{notice.message}</p>
@@ -64,6 +56,7 @@ export function NoticeBar() {
                 }}
                 className="ds-notice__do ui-hover"
               >
+                <Icon name={notice.action.icon ?? 'arrow-right'} size={16} />
                 {notice.action.label}
               </button>
             )}

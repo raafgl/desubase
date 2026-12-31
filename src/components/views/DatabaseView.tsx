@@ -4,6 +4,7 @@ import { useTranslation } from '../../i18n';
 import { viewMotion } from '../../lib/motion';
 import { buildPage } from '../../lib/query';
 import type { GridColumns, ItemsPerPage, GroupField, Manga, Segment, ViewMode } from '../../types';
+import { Icon } from '../ui/Icon';
 import { SeriesGroups } from '../series/SeriesGroups';
 
 interface DatabaseViewProps {
@@ -66,6 +67,7 @@ export function DatabaseView({
           <p>{t('pageOf', { n: page, total: pages })}</p>
           <div>
             <button type="button" onClick={() => onPage(page - 1)} disabled={page === 1} className="ds-quiet ui-hover">
+              <Icon name="chevron-left" size={16} />
               {t('previous')}
             </button>
             <button
@@ -75,6 +77,7 @@ export function DatabaseView({
               className="ds-quiet ui-hover"
             >
               {t('next')}
+              <Icon name="chevron-right" size={16} />
             </button>
           </div>
         </nav>

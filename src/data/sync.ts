@@ -22,6 +22,7 @@ import {
   type RemoteStore,
   type SyncProblem,
 } from './remote/types';
+import { dayIn } from '../lib/days';
 import { takeSnapshot } from './snapshots';
 
 /**
@@ -34,6 +35,8 @@ export interface SyncState {
   status: 'off' | 'syncing' | 'synced' | 'unavailable' | 'problem';
   place?: 'claude' | 'github';
   repository?: string;
+  /** The day the key stops working, when it is known. */
+  keyExpires?: string;
   problem?: SyncProblem;
   /** Covers still to upload or download. */
   progress?: { done: number; total: number };
@@ -271,6 +274,8 @@ export function syncNow(): Promise<void> {
   return running;
 }
 
+/** Whether this device has where to ask about a link. */
+export const canLookUp = () => !!store?.lookUp;
 /** Everything about the series of a link, asked where this device syncs. */
 export async function lookUpLink(url: string) {
   if (!store?.lookUp) throw new LookupError('failed');
@@ -304,11 +309,22 @@ function disconnect() {
   clearTimeout(timer);
   store = null;
   setCoverSource(null);
-  update({ status: 'off', place: undefined, repository: undefined, problem: undefined, progress: undefined });
+  update({
+    status: 'off',
+    place: undefined,
+    repository: undefined,
+    keyExpires: undefined,
+    problem: undefined,
+    progress: undefined,
+  });
 }
 
 const connectConfig = (config: GithubConfig) =>
-  connect(openGithubStore(config), { place: 'github', repository: `${config.owner}/${config.repo}` });
+  connect(openGithubStore(config), {
+    place: 'github',
+    repository: `${config.owner}/${config.repo}`,
+    keyExpires: config.expires,
+  });
 
 /** Finds this device's store, if it has one. Resolves with how many series it brought, before their covers. */
 export async function startSync(): Promise<number> {
@@ -333,10 +349,20 @@ export async function startSync(): Promise<number> {
 }
 
 /** Checks the key against the repository before keeping it. Throws a RemoteError the form can explain. */
-export async function connectGithub(config: GithubConfig) {
-  await openGithubStore(config).check();
+export async function connectGithub(key: GithubConfig) {
+  await openGithubStore(key).check();
+  // The app asks GitHub for keys that last a year.
+  const config = { ...key, expires: key.expires ?? dayIn(365) };
   saveGithubConfig(config);
   void connectConfig(config);
+}
+
+/** What someone says about the key, when it was made with another date. */
+export function setKeyExpiry(expires: string | undefined) {
+  const config = readGithubConfig();
+  if (!config) return;
+  saveGithubConfig({ ...config, expires });
+  update({ keyExpires: expires });
 }
 
 /** Forgets the key on this device. The collection stays, here and in the repository. */

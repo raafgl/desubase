@@ -115,16 +115,16 @@ const many = (files: Map<string, Buffer>) => {
   files.set('pending/catalog.json', Buffer.from(JSON.stringify({ items: [...items, ...more] })));
 };
 
-test('the shelves stay at the top, and a reload keeps the scroll', async ({ page }) => {
+test('the header and the shelves stay at the top, and a reload keeps the scroll', async ({ page }) => {
   await openApp(page, many);
   await shelf(page, 'Pendientes').click();
   await expect(card(page, 'A serie 0')).toBeVisible();
   await page.waitForTimeout(500);
   await page.mouse.move(700, 500);
   await page.mouse.wheel(0, 1500);
-  await expect(page.locator('.ds-shelves')).toHaveClass(/is-stuck/);
   await page.waitForTimeout(1500);
-  expect((await page.locator('.ds-shelves').boundingBox())!.y).toBe(0);
+  expect((await page.locator('.ds-top').boundingBox())!.y).toBe(0);
+  expect((await page.locator('.ds-shelves').boundingBox())!.y).toBe(72);
   const scroll = await page.evaluate(() => window.scrollY);
   await page.reload();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(scroll, -1);
@@ -138,12 +138,16 @@ test.describe('on a phone', () => {
     await shelf(page, 'Pendientes').click();
     const index = page.getByRole('button', { name: 'Ir a', exact: true });
     await index.click();
-    await page.getByRole('dialog').getByRole('button', { name: /^T/ }).click();
+    await page.getByRole('dialog').getByLabel('Título').selectOption({ label: 'T (5)' });
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(card(page, 'T serie 19')).toBeInViewport();
+    // Right under what stays at the top, not behind it.
+    const shelves = (await page.locator('.ds-shelves').boundingBox())!;
+    const group = page.locator('section', { has: card(page, 'T serie 19') });
+    await expect.poll(async () => (await group.boundingBox())!.y).toBeCloseTo(shelves.y + shelves.height - 1, -1);
     await expect(page.getByText('Página 3 de 3')).toBeAttached();
     await index.click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Página 1', exact: true }).click();
+    await page.getByRole('dialog').getByLabel('Página').selectOption('1');
     await expect(card(page, 'A serie 0')).toBeInViewport();
   });
 });

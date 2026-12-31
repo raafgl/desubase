@@ -12,12 +12,13 @@ export default defineConfig({
       includeAssets: ['favicon.png', 'apple-touch-icon.png', 'theme-init.js'],
       workbox: {
         // Everything, the Excel reader included, so that the app works offline.
-        globPatterns: ['**/*.{js,css,html,webp,png}'],
+        globPatterns: ['**/*.{js,css,html,webp,png,woff2}'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
       },
       manifest: {
         name: 'Desubase',
         short_name: 'Desubase',
+        lang: 'es',
         description: 'Catálogo personal de lecturas de manga',
         theme_color: '#c9bad9',
         background_color: '#c9bad9',
@@ -25,7 +26,15 @@ export default defineConfig({
         icons: [
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
           { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+          // Without round corners: Android cuts it in the shape of its other icons.
+          { src: 'pwa-maskable-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
+        // The names of these addresses are read in `src/lib/entry.ts`.
+        shortcuts: [
+          { name: 'Añadir', url: './?view=add', icons: [{ src: 'pwa-192x192.png', sizes: '192x192' }] },
+          { name: 'Buscar', url: './?view=search', icons: [{ src: 'pwa-192x192.png', sizes: '192x192' }] },
+        ],
+        share_target: { action: './', method: 'GET', params: { title: 'title', text: 'text', url: 'url' } },
       },
     }),
   ],

@@ -5,13 +5,13 @@ import { useTranslation, withThousands } from '../../i18n';
 import { splitAuthors } from '../../lib/text';
 import type { Manga } from '../../types';
 import { Cover } from '../series/Cover';
-import { Icon } from '../ui/Icon';
+import { FACT_ICONS, type FactName, Icon, SHELF_ICONS } from '../ui/Icon';
 import { Modal } from '../ui/Modal';
 
 export interface SeriesSheetProps {
   manga: Manga;
   /** Where it is. */
-  shelf: string;
+  shelf: keyof typeof SHELF_ICONS;
   /** Its place in the list it was opened from. */
   position: number;
   total: number;
@@ -98,7 +98,8 @@ export function SeriesSheet({
   return (
     <Modal
       title={manga.title}
-      heading={isWide ? shelf : undefined}
+      heading={isWide ? t(shelf) : undefined}
+      icon={SHELF_ICONS[shelf]}
       size="max-w-5xl"
       className="ds-modal--detail"
       onClose={onClose}
@@ -110,19 +111,22 @@ export function SeriesSheet({
             <h3 className="ds-detail__title">{manga.title}</h3>
             <div>
               <p>
-                {splitAuthors(manga.authors).map((author, i) => (
-                  <span key={author}>
-                    {i > 0 && ', '}
-                    <button
-                      type="button"
-                      onClick={() => onAuthor(author)}
-                      className="ds-link"
-                      title={t('searchAuthor', { name: author })}
-                    >
-                      {author}
-                    </button>
-                  </span>
-                ))}
+                <Icon name={FACT_ICONS.authors} />
+                <span>
+                  {splitAuthors(manga.authors).map((author, i) => (
+                    <span key={author}>
+                      {i > 0 && ', '}
+                      <button
+                        type="button"
+                        onClick={() => onAuthor(author)}
+                        className="ds-link"
+                        title={t('searchAuthor', { name: author })}
+                      >
+                        {author}
+                      </button>
+                    </span>
+                  ))}
+                </span>
               </p>
               {badge}
             </div>
@@ -140,16 +144,22 @@ export function SeriesSheet({
   );
 }
 
-export const Fact = ({ name, children }: { name: string; children: ReactNode }) => (
+export const Fact = ({ icon, name, children }: { icon: FactName; name: string; children: ReactNode }) => (
   <div>
-    <dt className="ds-lab">{name}</dt>
+    <dt className="ds-lab">
+      <Icon name={FACT_ICONS[icon]} size={16} />
+      {name}
+    </dt>
     <dd>{children || '—'}</dd>
   </div>
 );
 
-export const SheetNotes = ({ title, children }: { title: string; children: ReactNode }) => (
+export const SheetNotes = ({ icon, title, children }: { icon: FactName; title: string; children: ReactNode }) => (
   <div className="ds-detail__notes">
-    <h3 className="ds-lab">{title}</h3>
+    <h3 className="ds-lab">
+      <Icon name={FACT_ICONS[icon]} size={16} />
+      {title}
+    </h3>
     <p>{children}</p>
   </div>
 );

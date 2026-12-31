@@ -1,5 +1,5 @@
 import { AnimatePresence } from 'motion/react';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Background } from './components/Background';
 import { FloatingNav } from './components/FloatingNav';
 import { Header } from './components/Header';
@@ -8,8 +8,26 @@ import { PendingFilters } from './components/rails/PendingFilters';
 import { ReadFilters } from './components/rails/ReadFilters';
 import { ReadingFilters } from './components/rails/ReadingFilters';
 import { RightRail } from './components/rails/RightRail';
+import { EmptyShelf } from './components/series/EmptyShelf';
 import { Shelves } from './components/series/Shelves';
+import {
+  DetailModal,
+  PendingModal,
+  ReadingModal,
+  EditModal,
+  DeleteModal,
+  DeleteAllModal,
+  ExportModal,
+  ImportModal,
+  IndexModal,
+  BackupsModal,
+  MaintenanceModal,
+  StatisticsModal,
+  SyncModal,
+  fetchModals,
+} from './components/modals/lazy';
 import { EmptyState } from './components/ui/EmptyState';
+import { FACT_ICONS, Icon, SHELF_ICONS } from './components/ui/Icon';
 import { ConfirmModal } from './components/ui/Modal';
 import { NoticeBar } from './components/ui/NoticeBar';
 import { ADD_FORM_ID, AddView } from './components/views/AddView';
@@ -31,7 +49,8 @@ import {
   type Undo,
   usePending,
 } from './data/pending';
-import { type SyncState, useSyncState } from './data/sync';
+import { useSyncState } from './data/sync';
+import { useAppNotices } from './hooks/useAppNotices';
 import { usePersistentState } from './hooks/usePersistentState';
 import { useSection } from './hooks/useSection';
 import { useSmoothScroll } from './hooks/useSmoothScroll';
@@ -55,7 +74,6 @@ import {
   buildSegments,
   DEFAULT_FILTER,
   DEFAULT_PENDING_FILTER,
-  DEFAULT_READING_FILTER,
   isDefaultFilter,
   isDefaultPendingFilter,
   isDefaultReadingFilter,
@@ -68,7 +86,7 @@ import {
 } from './lib/query';
 import { plain, uniqueSorted } from './lib/text';
 import { useMode } from './lib/theme';
-import { applyUpdate, useUpdateReady } from './lib/update';
+import { useUpdateReady } from './lib/update';
 import { ViewContext } from './lib/view';
 import type {
   GridColumns,
@@ -84,34 +102,6 @@ import type {
   Shelf,
   ViewMode,
 } from './types';
-
-const modals = {
-  detail: () => import('./components/modals/DetailModal'),
-  pending: () => import('./components/modals/PendingModal'),
-  reading: () => import('./components/modals/ReadingModal'),
-  edit: () => import('./components/modals/EditModal'),
-  delete: () => import('./components/modals/DeleteModals'),
-  export: () => import('./components/modals/ExportModal'),
-  import: () => import('./components/modals/ImportModal'),
-  index: () => import('./components/modals/IndexModal'),
-  backups: () => import('./components/modals/BackupsModal'),
-  maintenance: () => import('./components/modals/MaintenanceModal'),
-  statistics: () => import('./components/modals/StatisticsModal'),
-  sync: () => import('./components/modals/SyncModal'),
-};
-const DetailModal = lazy(() => modals.detail().then((m) => ({ default: m.DetailModal })));
-const PendingModal = lazy(() => modals.pending().then((m) => ({ default: m.PendingModal })));
-const ReadingModal = lazy(() => modals.reading().then((m) => ({ default: m.ReadingModal })));
-const EditModal = lazy(() => modals.edit().then((m) => ({ default: m.EditModal })));
-const DeleteModal = lazy(() => modals.delete().then((m) => ({ default: m.DeleteModal })));
-const DeleteAllModal = lazy(() => modals.delete().then((m) => ({ default: m.DeleteAllModal })));
-const ExportModal = lazy(() => modals.export().then((m) => ({ default: m.ExportModal })));
-const ImportModal = lazy(() => modals.import().then((m) => ({ default: m.ImportModal })));
-const IndexModal = lazy(() => modals.index().then((m) => ({ default: m.IndexModal })));
-const BackupsModal = lazy(() => modals.backups().then((m) => ({ default: m.BackupsModal })));
-const MaintenanceModal = lazy(() => modals.maintenance().then((m) => ({ default: m.MaintenanceModal })));
-const StatisticsModal = lazy(() => modals.statistics().then((m) => ({ default: m.StatisticsModal })));
-const SyncModal = lazy(() => modals.sync().then((m) => ({ default: m.SyncModal })));
 
 /** The modal on screen. `list` has the ids that "previous" and "next" go through. */
 type ModalState =
@@ -136,7 +126,7 @@ const parsePerPage = (saved: string | null): ItemsPerPage => (saved === 'all' ? 
 export function App() {
   const { t } = useTranslation();
   const { status, mangas, retry } = useCollection();
-  const { available, pending, dropped, reading, loaded: shelvesLoaded } = usePending(mangas);
+  const { available, pending, dropped, reading, names, loaded: shelvesLoaded } = usePending(mangas);
   const boot = useBoot();
   const sync = useSyncState();
   const mode = useMode();
@@ -193,32 +183,13 @@ export function App() {
   useEffect(() => {
     document.documentElement.classList.toggle('modal-open', modal !== null);
   }, [modal]);
+  const openSync = () => {
+    setOpenRail(null);
+    setModal({ name: 'sync' });
+  };
+  const { needsAttention } = useAppNotices(boot, sync, updateReady, openSync);
   useEffect(() => {
-    if (boot.failed) notify(t('libraryFailed'), 'error');
-  }, [boot.failed]);
-  useEffect(() => {
-    if (updateReady) notify(t('updateReady'), 'info', { label: t('update'), run: applyUpdate, stays: true });
-  }, [updateReady]);
-
-  /** What is wrong with the sync. It holds while another round tries again. */
-  const [syncProblem, setSyncProblem] = useState<SyncState['problem']>();
-  useEffect(() => {
-    if (sync.problem) setSyncProblem(sync.problem);
-    else if (sync.status !== 'syncing') setSyncProblem(undefined);
-  }, [sync.problem, sync.status]);
-  useEffect(() => {
-    if (!syncProblem) return;
-    notify(t(syncProblem === 'full' ? 'problemFull' : 'noticeSyncProblem'), 'error', {
-      label: t('check'),
-      run: () => {
-        setOpenRail(null);
-        setModal({ name: 'sync' });
-      },
-    });
-  }, [syncProblem]);
-  useEffect(() => {
-    // Fetches the modals in advance, so that opening one never waits for its code.
-    const timer = setTimeout(() => Object.values(modals).forEach((load) => void load()), 2500);
+    const timer = setTimeout(fetchModals, 2500);
     return () => clearTimeout(timer);
   }, []);
 
@@ -323,7 +294,7 @@ export function App() {
     if (series && !manga) setModal(null);
   }, [series, manga]);
 
-  const shelfNameOf = (one: Manga) => {
+  const shelfNameOf = (one: Manga): keyof typeof SHELF_ICONS => {
     if (!pendingOf(one)) return 'shelfRead';
     if (progressOf(one)) return 'shelfReading';
     return dropped.some(({ id }) => id === one.id) ? 'shelfDropped' : 'shelfPending';
@@ -450,6 +421,7 @@ export function App() {
   };
   const undoing = (undo: Undo, after = () => {}) => ({
     label: t('undo'),
+    icon: 'undo' as const,
     run: () => {
       undo().then(after, (error) => {
         console.error('[desubase] The decision was not taken back', error);
@@ -547,61 +519,12 @@ export function App() {
   const isWaiting =
     (!mangas.length && (status === 'loading' || !boot.done)) || (chosenShelf !== 'read' && !shelvesLoaded);
 
-  /** Why the shelf has nothing to show, and what to do about it. */
-  const renderEmpty = () => {
-    if (shelf === 'reading') {
-      return <EmptyState symbol="database" title={t('readingEmptyTitle')} text={t('readingEmptyText')} />;
-    }
-    const { dropped: inDropped, ...limits } = pendingFilter;
-    if (shelf === 'read' ? isRestricted(filter) : isPendingRestricted({ ...limits, dropped: false })) {
-      return (
-        <EmptyState symbol="database" title={t('noMatchTitle')} text={t('noMatchFilters')}>
-          <button
-            type="button"
-            onClick={() =>
-              shelf === 'read'
-                ? changeFilter(DEFAULT_FILTER)
-                : changePendingFilter({ ...DEFAULT_PENDING_FILTER, dropped: inDropped })
-            }
-            className="ds-main ui-hover"
-          >
-            {t('resetFilters')}
-          </button>
-        </EmptyState>
-      );
-    }
-    if (shelf === 'pending') {
-      return inDropped ? (
-        <EmptyState symbol="database" title={t('droppedEmptyTitle')} text={t('droppedEmptyText')}>
-          <button
-            type="button"
-            onClick={() => changePendingFilter({ ...pendingFilter, dropped: false })}
-            className="ds-main ui-hover"
-          >
-            {t('seePending')}
-          </button>
-        </EmptyState>
-      ) : (
-        <EmptyState symbol="database" title={t('pendingEmptyTitle')} text={t('pendingEmptyText')} />
-      );
-    }
-    return (
-      <EmptyState symbol="database" title={t('emptyTitle')} text={t('emptyText')}>
-        <button type="button" onClick={() => go('add')} className="ds-main ui-hover">
-          {t('addSeries')}
-        </button>
-        <button type="button" onClick={() => setModal({ name: 'import' })} className="ds-quiet ui-hover">
-          {t('importData')}
-        </button>
-      </EmptyState>
-    );
-  };
-
   const renderSection = () => {
     if (status === 'error') {
       return (
         <EmptyState key="error" symbol="database" title={t('loadErrorTitle')} text={t('loadErrorText')}>
           <button type="button" onClick={retry} className="ds-main ui-hover">
+            <Icon name="refresh" size={16} />
             {t('retry')}
           </button>
         </EmptyState>
@@ -675,7 +598,17 @@ export function App() {
             />
           )
         }
-        empty={renderEmpty()}
+        empty={
+          <EmptyShelf
+            shelf={shelf}
+            filter={filter}
+            onFilter={changeFilter}
+            pendingFilter={pendingFilter}
+            onPendingFilter={changePendingFilter}
+            onAdd={() => go('add')}
+            onImport={() => setModal({ name: 'import' })}
+          />
+        }
       />
     );
   };
@@ -693,7 +626,7 @@ export function App() {
       if (!manga) return null;
       const sheet = {
         manga,
-        shelf: t(shelfNameOf(manga)),
+        shelf: shelfNameOf(manga),
         position,
         total: siblings.length,
         onStep: stepDetail,
@@ -786,6 +719,7 @@ export function App() {
         return (
           <IndexModal
             title={t(field)}
+            icon={FACT_ICONS[field]}
             segments={segments}
             onSegment={(segment) => jumpTo(() => goToSegment(segment))}
             page={page}
@@ -797,13 +731,15 @@ export function App() {
       case 'sync':
         return <SyncModal sync={sync} onClose={closeModal} />;
       case 'export':
-        return <ExportModal all={mangas} visible={visibleRead} onClose={closeModal} />;
+        return (
+          <ExportModal all={mangas} visible={visibleRead} others={{ reading, pending, dropped }} onClose={closeModal} />
+        );
       case 'import':
         return <ImportModal onClose={closeModal} />;
       case 'backups':
         return <BackupsModal onClose={closeModal} />;
       case 'maintenance':
-        return <MaintenanceModal mangas={mangas} onClose={closeModal} />;
+        return <MaintenanceModal mangas={mangas} names={names} onClose={closeModal} />;
       case 'statistics':
         return (
           <StatisticsModal mangas={mangas} onFilter={showFiltered} onPublisher={showPublisher} onClose={closeModal} />
@@ -881,7 +817,7 @@ export function App() {
             onlySorts={shelf === 'reading'}
             viewMode={viewMode}
             onViewModeChange={setViewMode}
-            alert={syncProblem ? t('syncProblem') : updateReady ? t('updateReady') : undefined}
+            alert={needsAttention ? t('syncProblem') : updateReady ? t('updateReady') : undefined}
             onHome={() => {
               setPage(1);
               go('database', { fromTop: true });

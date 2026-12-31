@@ -1,3 +1,5 @@
+import type { IconName } from './components/ui/Icon';
+
 export const DEMOGRAPHIES = ['Shonen', 'Seinen', 'Shojo', 'Josei', 'Kodomo'] as const;
 
 export interface Manga {
@@ -182,6 +184,7 @@ export interface Notice {
 }
 export interface NoticeAction {
   label: string;
+  icon?: IconName;
   run: () => void;
   /** The notice waits until it is answered. */
   stays?: boolean;

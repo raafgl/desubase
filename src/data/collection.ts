@@ -1,5 +1,7 @@
 import { liveQuery } from 'dexie';
 import { useCallback, useEffect, useState } from 'react';
+import { renameAuthors } from '../lib/authors';
+import { readSetting, writeSetting } from '../lib/storage';
 import { formatAuthors } from '../lib/text';
 import type { Manga } from '../types';
 import { prepareCovers } from './covers';
@@ -126,14 +128,20 @@ export async function replaceCollection(mangas: Manga[]) {
 /* Maintenance                                                         */
 /* ------------------------------------------------------------------ */
 
-/** Series whose authors are joined with "y", "&" or "and" instead of commas. */
-export const findUnformattedAuthors = (mangas: Manga[]) =>
+/** Authors that stay as they are written, because someone said so. */
+const KEPT = 'desubase-kept-authors';
+export const readKeptAuthors = () => (readSetting(KEPT) ?? '').split('\n').filter(Boolean);
+export const keepAuthors = (names: string[]) =>
+  writeSetting(KEPT, [...new Set([...readKeptAuthors(), ...names])].join('\n'));
+
+/** Series whose authors change with those names, or are joined with "y", "&" or "and" instead of commas. */
+export const findAuthorsToFix = (mangas: Manga[], names: Map<string, string>) =>
   mangas
-    .map((manga) => ({ manga, proposed: formatAuthors(manga.authors) }))
+    .map((manga) => ({ manga, proposed: renameAuthors(manga.authors, names) }))
     .filter(({ manga, proposed }) => proposed && proposed !== manga.authors.trim());
 
-export async function formatAllAuthors() {
-  const pending = findUnformattedAuthors(await db.mangas.toArray());
+export async function fixAuthors(names: Map<string, string>) {
+  const pending = findAuthorsToFix(await db.mangas.toArray(), names);
   if (!pending.length) return 0;
   await takeSnapshot('maintenance');
   const updatedAt = new Date().toISOString();

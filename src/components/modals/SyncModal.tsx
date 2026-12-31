@@ -1,8 +1,9 @@
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { parseRepository } from '../../data/remote/github';
 import { RemoteError, type SyncProblem } from '../../data/remote/types';
-import { connectGithub, disconnectGithub, syncNow, type SyncState } from '../../data/sync';
+import { connectGithub, disconnectGithub, setKeyExpiry, syncNow, type SyncState } from '../../data/sync';
 import { type StringKey, useTranslation } from '../../i18n';
+import { daysUntil } from '../../lib/days';
 import { Icon } from '../ui/Icon';
 import { Modal } from '../ui/Modal';
 import { Row } from '../ui/Row';
@@ -32,15 +33,16 @@ const Step = ({ n, title, text, children }: { n: number; title: ReactNode; text?
 );
 
 const OutLink = ({ href, children }: { href: string; children: ReactNode }) => (
-  <a href={href} target="_blank" rel="noreferrer" className="ds-link">
+  <a href={href} target="_blank" rel="noreferrer" className="ds-link ds-link--go">
     {children}
+    <Icon name="external" size={16} />
   </a>
 );
 
-/** Three steps to connect this device to a private repository. */
-function ConnectForm() {
+/** The steps to connect this device to a private repository. With a `connected` one, only those of a new key. */
+function ConnectForm({ connected, onDone }: { connected?: string; onDone?: () => void }) {
   const { t } = useTranslation();
-  const [repository, setRepository] = useState('');
+  const [repository, setRepository] = useState(connected ?? '');
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<StringKey | null>(null);
@@ -53,6 +55,7 @@ function ConnectForm() {
     setError(null);
     try {
       await connectGithub({ ...target, token: key.trim() });
+      onDone?.();
     } catch (problem) {
       setError(problem instanceof RemoteError ? PROBLEMS[problem.problem] : 'problemNetwork');
       setBusy(false);
@@ -62,27 +65,35 @@ function ConnectForm() {
   return (
     <form onSubmit={connect}>
       <ol className="ds-step-list">
+        {!connected && (
+          <Step
+            n={1}
+            title={<OutLink href={NEW_REPOSITORY_URL}>{t('stepRepository')}</OutLink>}
+            text={t('stepRepositoryText')}
+          />
+        )}
         <Step
-          n={1}
-          title={<OutLink href={NEW_REPOSITORY_URL}>{t('stepRepository')}</OutLink>}
-          text={t('stepRepositoryText')}
+          n={connected ? 1 : 2}
+          title={<OutLink href={NEW_KEY_URL}>{t('stepKey')}</OutLink>}
+          text={t('stepKeyText')}
         />
-        <Step n={2} title={<OutLink href={NEW_KEY_URL}>{t('stepKey')}</OutLink>} text={t('stepKeyText')} />
-        <Step n={3} title={t('stepPaste')}>
-          <label>
-            {t('repository')}
-            <input
-              type="text"
-              required
-              value={repository}
-              onChange={(event) => setRepository(event.target.value)}
-              placeholder={t('repositoryExample')}
-              autoCapitalize="none"
-              autoComplete="off"
-              spellCheck={false}
-              className="ds-url"
-            />
-          </label>
+        <Step n={connected ? 2 : 3} title={t('stepPaste')}>
+          {!connected && (
+            <label>
+              {t('repository')}
+              <input
+                type="text"
+                required
+                value={repository}
+                onChange={(event) => setRepository(event.target.value)}
+                placeholder={t('repositoryExample')}
+                autoCapitalize="none"
+                autoComplete="off"
+                spellCheck={false}
+                className="ds-url"
+              />
+            </label>
+          )}
           <label>
             {t('accessKey')}
             <input
@@ -101,6 +112,7 @@ function ConnectForm() {
             </p>
           )}
           <button type="submit" disabled={busy} className="ds-main ui-hover">
+            <Icon name="link" size={16} />
             {t(busy ? 'connecting' : 'connect')}
           </button>
         </Step>
@@ -112,7 +124,9 @@ function ConnectForm() {
 
 export function SyncModal({ sync, onClose }: { sync: SyncState; onClose: () => void }) {
   const { t } = useTranslation();
-  const { status, place, repository = '', problem, progress } = sync;
+  const { status, place, repository = '', problem, progress, keyExpires } = sync;
+  const [renewing, setRenewing] = useState(false);
+  const days = keyExpires ? daysUntil(keyExpires) : undefined;
   const intro = !place
     ? t(window.claude ? 'syncOffClaude' : 'syncOffText')
     : place === 'claude'
@@ -140,7 +154,41 @@ export function SyncModal({ sync, onClose }: { sync: SyncState; onClose: () => v
           />
         )}
         {place === 'github' && (
-          <Row icon="close" title={t('disconnect')} text={t('disconnectText')} onClick={disconnectGithub} />
+          <>
+            <label className="ds-key">
+              <span className="ds-row__i">
+                <Icon name="calendar" size={28} />
+              </span>
+              <span>
+                {t('keyExpires')}
+                <small>
+                  {days === undefined
+                    ? t('keyExpiresUnknown')
+                    : days < 0
+                      ? t('keyExpired')
+                      : t('keyExpiresIn', { n: days })}
+                </small>
+              </span>
+              <input
+                type="date"
+                value={keyExpires ?? ''}
+                onChange={(event) => setKeyExpiry(event.target.value || undefined)}
+                className="ds-url"
+              />
+            </label>
+            <Row
+              icon="key"
+              title={t('renewKey')}
+              text={t('renewKeyText')}
+              aria-expanded={renewing}
+              end={<Icon name={renewing ? 'chevron-up' : 'chevron-down'} size={16} />}
+              onClick={() => setRenewing(!renewing)}
+            />
+            {renewing && <ConnectForm connected={repository} onDone={() => setRenewing(false)} />}
+          </>
+        )}
+        {place === 'github' && (
+          <Row icon="unlink" title={t('disconnect')} text={t('disconnectText')} onClick={disconnectGithub} />
         )}
         {!place && !window.claude && <ConnectForm />}
         {status === 'synced' && (

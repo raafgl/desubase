@@ -5,7 +5,7 @@ import { DEFAULT_PENDING_FILTER, isDefaultPendingFilter, isPendingRestricted } f
 import type { PendingFilter, PendingManga, PendingSortField, VolumeRange } from '../../types';
 import { ActionRow } from '../ui/Menu';
 import { Checks, Choice, FoldRow, SortRow, useFoldRows } from './FilterRows';
-import type { IconName } from '../ui/Icon';
+import { FACT_ICONS, type IconName, SHELF_ICONS } from '../ui/Icon';
 
 const SORT_FIELDS: PendingSortField[] = ['title', 'authors', 'publicationYear', 'volumes'];
 const VOLUMES: VolumeRange[] = ['1', '2-5', '6-10', '11-20', '21-', '0'];
@@ -78,13 +78,13 @@ export function PendingFilters({ series, dropped, filter, onChange }: PendingFil
         onOrder={(sortOrder) => change({ sortOrder })}
         {...row('sort')}
       />
-      {single('license', 'building', t('license'), 'all', [
+      {single('license', FACT_ICONS.licenseEs, t('license'), 'all', [
         ['es', t('licenseEs')],
         ['en', t('licenseEn')],
         ['both', t('licenseBoth')],
         ['none', t('licenseNone')],
       ])}
-      {single('status', 'book', t('statusInJapan'), 'all', [
+      {single('status', FACT_ICONS.status, t('statusInJapan'), 'all', [
         ['finished', t('statusFinished')],
         ['ongoing', t('statusOngoing')],
       ])}
@@ -96,7 +96,7 @@ export function PendingFilters({ series, dropped, filter, onChange }: PendingFil
         VOLUMES.map((range) => [range, volumesText(range)])
       )}
       <FoldRow
-        icon="library"
+        icon={FACT_ICONS.genres}
         label={t('genres')}
         value={filter.genres.length ? filter.genres.map(nameOf).join(', ') : t('any')}
         changed={filter.genres.length > 0}
@@ -111,18 +111,18 @@ export function PendingFilters({ series, dropped, filter, onChange }: PendingFil
           onChange={(selected) => change({ genres: selected })}
         />
       </FoldRow>
-      {single('award', 'star', t('award'), 'any', [
+      {single('award', FACT_ICONS.awards, t('award'), 'any', [
         ['any', t('awardAny')],
         ['Tsugi Manga', 'Tsugi Manga'],
         ['Kono Manga', 'Kono Manga'],
         ['Manga Taishō', 'Manga Taishō'],
       ])}
-      {single('mangadex', 'file', 'MangaDex', 'all', [
+      {single('mangadex', FACT_ICONS.mangadex, 'MangaDex', 'all', [
         ['yes', t('mangadexYes')],
         ['no', t('mangadexNo')],
       ])}
       <ActionRow
-        icon={filter.dropped ? 'arrow-left' : 'trash'}
+        icon={filter.dropped ? SHELF_ICONS.shelfPending : SHELF_ICONS.shelfDropped}
         label={filter.dropped ? t('seePending') : `${t('seeDropped')} (${withThousands(t, dropped)})`}
         onClick={() => change({ dropped: !filter.dropped })}
       />

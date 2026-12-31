@@ -1,6 +1,8 @@
 import { saveFile } from '../lib/download';
 import { formatAuthors, plain, sameTitle } from '../lib/text';
-import { DEMOGRAPHIES, type Manga, type OwnSeries, type PendingSeries } from '../types';
+import { type Language, type StringKey, STRINGS } from '../i18n/strings';
+import { genreName, STATUS_NAMES } from '../lib/pending';
+import { DEMOGRAPHIES, type Manga, type OwnSeries, type PendingManga, type PendingSeries } from '../types';
 import { addMangas, newId, replaceCollection } from './collection';
 import { countMissingCovers, inlineCover, internalizeCover } from './covers';
 import { db, type PendingMark } from './db';
@@ -95,15 +97,69 @@ const cell = (manga: Manga, key: ColumnKey): string | number => {
   return manga[key] ?? '';
 };
 
-async function buildTable(mangas: Manga[], language: 'es' | 'en') {
-  const xlsx = await import('xlsx');
-  const rows = [
-    COLUMNS.map((column) => column.header[language]),
-    ...mangas.map((m) => COLUMNS.map((c) => cell(m, c.key))),
+const tableOf = (mangas: Manga[], language: 'es' | 'en') => [
+  COLUMNS.map((column) => column.header[language]),
+  ...mangas.map((manga) => COLUMNS.map((column) => cell(manga, column.key))),
+];
+
+/** The series that are not in "Leídas", by shelf. */
+export type OtherShelves = Record<'reading' | 'pending' | 'dropped', PendingManga[]>;
+
+const SHELF_HEADER = { es: 'Estantería', en: 'Shelf' };
+const OTHER_SHELVES = [
+  ['reading', 'shelfReading'],
+  ['pending', 'shelfPending'],
+  ['dropped', 'shelfDropped'],
+] as const;
+
+/** What is known of a series that has not been read. */
+const OTHER_COLUMNS: {
+  heading: StringKey;
+  width: number;
+  of: (series: PendingManga, language: Language) => string | number | undefined;
+}[] = [
+  { heading: 'title', width: 32, of: ({ title }) => title },
+  { heading: 'authors', width: 28, of: ({ authors }) => authors },
+  { heading: 'volumes', width: 9, of: ({ volumes }) => volumes },
+  { heading: 'demography', width: 14, of: ({ demography }) => demography },
+  { heading: 'publisher', width: 20, of: ({ publisher }) => publisher },
+  { heading: 'readUpTo', width: 16, of: ({ progress }) => progress?.seen && Number(progress.seen) },
+  { heading: 'lastChapter', width: 16, of: ({ pending }) => pending.chapter && Number(pending.chapter) },
+  {
+    heading: 'statusInJapan',
+    width: 14,
+    of: ({ pending }, language) => STRINGS[language][STATUS_NAMES[pending.status]],
+  },
+  { heading: 'publicationYear', width: 18, of: ({ pending }) => pending.year || '' },
+  { heading: 'licenseEs', width: 18, of: ({ pending }) => pending.licenseEs },
+  { heading: 'licenseEn', width: 18, of: ({ pending }) => pending.licenseEn },
+  {
+    heading: 'genres',
+    width: 28,
+    of: ({ pending }, language) => pending.genres?.map((genre) => genreName(genre, language)).join(', '),
+  },
+  { heading: 'link', width: 28, of: ({ pending }) => pending.url },
+];
+
+const otherTable = (series: PendingManga[], language: Language) => [
+  OTHER_COLUMNS.map(({ heading }) => STRINGS[language][heading]),
+  ...series.map((one) => OTHER_COLUMNS.map((column) => column.of(one, language) ?? '')),
+];
+
+/** One table for every shelf: the columns of the first one, and after them the ones only the others have. */
+function wholeTable(mangas: Manga[], others: OtherShelves, language: Language) {
+  const [headings, ...rows] = tableOf(mangas, language);
+  const names = STRINGS[language];
+  const extra = OTHER_COLUMNS.map(({ heading }) => names[heading]).filter((name) => !headings.includes(name));
+  const all = [...headings, ...extra];
+  return [
+    [SHELF_HEADER[language], ...all],
+    ...rows.map((row) => [names.shelfRead, ...row, ...extra.map(() => '')]),
+    ...OTHER_SHELVES.flatMap(([shelf, name]) => {
+      const [own, ...series] = otherTable(others[shelf], language);
+      return series.map((row) => [names[name], ...all.map((heading) => row[own.indexOf(heading)] ?? '')]);
+    }),
   ];
-  const sheet = xlsx.utils.aoa_to_sheet(rows);
-  sheet['!cols'] = COLUMNS.map((column) => ({ wch: column.width }));
-  return { xlsx, sheet };
 }
 
 /** The JSON file with the three shelves. The one with only some series read is a plain list. */
@@ -137,29 +193,39 @@ async function buildFullCopy(mangas: Manga[]): Promise<Blob> {
   return new Blob([JSON.stringify(copy, null, 2)], { type: 'application/json' });
 }
 
-const BUILDERS: Record<FileFormat, (mangas: Manga[], language: 'es' | 'en') => Promise<Blob>> = {
-  async xlsx(mangas, language) {
-    const { xlsx, sheet } = await buildTable(mangas, language);
-    const book = xlsx.utils.book_new();
-    xlsx.utils.book_append_sheet(book, sheet, language === 'es' ? 'Colección' : 'Collection');
-    return new Blob([xlsx.write(book, { type: 'array', bookType: 'xlsx' })], {
+const BUILDERS: Record<FileFormat, (mangas: Manga[], language: Language, others?: OtherShelves) => Promise<Blob>> = {
+  async xlsx(mangas, language, others) {
+    const { writeXlsx } = await import('./spreadsheet');
+    const widths = COLUMNS.map((column) => column.width);
+    const names = STRINGS[language];
+    const file = writeXlsx([
+      // The first one is the one that is read when importing.
+      { name: names.shelfRead, rows: tableOf(mangas, language), widths },
+      ...OTHER_SHELVES.filter(([shelf]) => others?.[shelf].length).map(([shelf, name]) => ({
+        name: names[name],
+        rows: otherTable(others![shelf], language),
+        widths: OTHER_COLUMNS.map(({ width }) => width),
+      })),
+    ]);
+    return new Blob([file as Uint8Array<ArrayBuffer>], {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     });
   },
-  async csv(mangas, language) {
-    const { xlsx, sheet } = await buildTable(mangas, language);
+  async csv(mangas, language, others) {
+    const { writeCsv } = await import('./spreadsheet');
     // Without the byte-order mark, Excel reads accents as other characters.
-    return new Blob(['\ufeff', xlsx.utils.sheet_to_csv(sheet)], { type: 'text/csv;charset=utf-8' });
+    const table = others ? wholeTable(mangas, others, language) : tableOf(mangas, language);
+    return new Blob(['\ufeff', writeCsv(table)], { type: 'text/csv;charset=utf-8' });
   },
   async json(mangas) {
     return new Blob([JSON.stringify(await selfContained(mangas), null, 2)], { type: 'application/json' });
   },
 };
 
-/** Returns the file name, whether it was saved and how many covers it lacks. `whole`: every shelf, in the format that has room for them. */
-export async function exportFile(format: FileFormat, mangas: Manga[], language: 'es' | 'en', whole: boolean) {
+/** Returns the file name, whether it was saved and how many covers it lacks. With `others`, every shelf. */
+export async function exportFile(format: FileFormat, mangas: Manga[], language: Language, others?: OtherShelves) {
   const name = `${FILE_NAME}-${new Date().toLocaleDateString('sv')}.${format}`;
-  const file = whole && format === 'json' ? buildFullCopy(mangas) : BUILDERS[format](mangas, language);
+  const file = others && format === 'json' ? buildFullCopy(mangas) : BUILDERS[format](mangas, language, others);
   // On a new device some may still be on their way.
   const missingCovers = format === 'json' ? await countMissingCovers(mangas) : 0;
   return { name, saved: await saveFile(name, await file), missingCovers };
@@ -269,13 +335,19 @@ async function readRows(file: File): Promise<{ rows: RawSeries[]; shelves?: Shel
     if (!Array.isArray(list)) throw new ImportError('notSeries');
     return { rows: list.filter(isObject), shelves: list === parsed ? undefined : shelvesOf(parsed as RawSeries) };
   }
-  const xlsx = await import('xlsx');
-  const book =
-    extension === 'csv'
-      ? xlsx.read(decodeText(buffer), { type: 'string', raw: true })
-      : xlsx.read(buffer, { type: 'array' });
-  const sheet = book.Sheets[book.SheetNames[0]];
-  return { rows: sheet ? xlsx.utils.sheet_to_json<RawSeries>(sheet) : [] };
+  const { readCsv, readXlsx } = await import('./spreadsheet');
+  const [headings = [], ...lines] =
+    extension === 'csv' ? readCsv(decodeText(buffer)) : readXlsx(new Uint8Array(buffer));
+  // The other shelves come back with the JSON file. Here they would be taken as read.
+  const shelfAt = headings.findIndex((heading) => Object.values(SHELF_HEADER).includes(String(heading)));
+  const isRead = (line: (string | number)[]) =>
+    shelfAt < 0 || Object.values(STRINGS).some(({ shelfRead }) => line[shelfAt] === shelfRead);
+  const rows = lines
+    .filter((line) => line.some((value) => value !== '') && isRead(line))
+    .map((line) =>
+      Object.fromEntries(headings.flatMap((heading, i) => (heading === '' ? [] : [[String(heading), line[i] ?? '']])))
+    );
+  return { rows };
 }
 
 export interface ImportPlan {

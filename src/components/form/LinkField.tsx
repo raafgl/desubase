@@ -1,7 +1,9 @@
 import { type KeyboardEvent, useState } from 'react';
-import { isSeriesLink, startLookup, useLookup } from '../../data/lookup';
+import { startLookup, useLookup } from '../../data/lookup';
 import { type StringKey, useTranslation } from '../../i18n';
+import { isSeriesLink } from '../../lib/links';
 import type { Shelf } from '../../types';
+import { FACT_ICONS, Icon } from '../ui/Icon';
 
 const PROBLEMS = { missing: 'lookupMissing', failed: 'lookupFailed', slow: 'lookupSlow' } as const;
 
@@ -34,8 +36,14 @@ export function LinkField({ shelf }: { shelf: Shelf }) {
   else if (lookup.status === 'failed') message = PROBLEMS[lookup.problem];
 
   return (
-    <div className="ds-f ds-f--link">
-      <label htmlFor="field-link">{t('lookupLabel')}</label>
+    <div className="ds-f ds-f--link ds-f--full ds-f--end">
+      <div className="ds-f__head">
+        <label htmlFor="field-link">
+          <Icon name={FACT_ICONS.link} size={20} />
+          {t('lookupLabel')}
+        </label>
+        <div role="status">{message && <p className="ds-hint">{t(message)}</p>}</div>
+      </div>
       <div className="ds-link-row">
         <input
           id="field-link"
@@ -59,11 +67,16 @@ export function LinkField({ shelf }: { shelf: Shelf }) {
           placeholder={t(PLACES[shelf])}
           autoComplete="off"
         />
-        <button type="button" onClick={() => start(link)} disabled={busy || !link.trim()} className="ds-quiet ui-hover">
-          {t(busy ? 'lookingUp' : 'lookUp')}
+        <button
+          type="button"
+          onClick={() => start(link)}
+          disabled={busy || !link.trim()}
+          className="ds-step ui-hover"
+          aria-label={t(busy ? 'lookingUp' : 'lookUp')}
+        >
+          <Icon name={busy ? 'loader' : 'search'} className={busy ? 'animate-spin' : ''} />
         </button>
       </div>
-      <div role="status">{message && <p className="ds-hint">{t(message)}</p>}</div>
     </div>
   );
 }

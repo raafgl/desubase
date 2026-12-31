@@ -23,7 +23,7 @@ function GroupSection({ group, field, topLine, style, children }: GroupSectionPr
   const { t } = useTranslation();
   const [folded, setFolded] = useState(false);
   return (
-    <section id={group.key} className="scroll-mt-28" style={style}>
+    <section id={group.key} style={style}>
       <SectionBand
         label={group.label}
         caption={t(field)}

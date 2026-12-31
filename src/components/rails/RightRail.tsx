@@ -135,14 +135,16 @@ export function RightRail({
       }
     >
       <section className="ds-g">
-        <GroupHead n={1}>{t('preferences')}</GroupHead>
+        <GroupHead icon="settings">{t('preferences')}</GroupHead>
         <OptionRow
+          icon="contrast"
           label={t('theme')}
           value={theme}
           options={(['light', 'dark', 'auto'] as const).map((choice) => ({ value: choice, label: t(choice) }))}
           onPick={setTheme}
         />
         <OptionRow
+          icon="languages"
           label={t('language')}
           value={language}
           options={[
@@ -152,6 +154,7 @@ export function RightRail({
           onPick={setLanguage}
         />
         <OptionRow<ItemsPerPage>
+          icon="list"
           label={t('perPage')}
           value={itemsPerPage}
           options={([24, 48, 96, 'all'] as const).map((n) => ({ value: n, label: n === 'all' ? t('all') : String(n) }))}
@@ -159,17 +162,17 @@ export function RightRail({
         />
       </section>
       <section className="ds-g">
-        <GroupHead n={2}>{t('data')}</GroupHead>
+        <GroupHead icon="database">{t('data')}</GroupHead>
         {updateReady && <ActionRow icon="refresh" label={t('updateApp')} onClick={applyUpdate} />}
         <ActionRow icon="cloud" label={t('sync')} onClick={() => onOpenModal('sync')} />
         <ActionRow icon="download" label={t('exportData')} onClick={() => onOpenModal('export')} />
         <ActionRow icon="upload" label={t('importData')} onClick={() => onOpenModal('import')} />
-        <ActionRow icon="database" label={t('backups')} onClick={() => onOpenModal('backups')} />
+        <ActionRow icon="save" label={t('backups')} onClick={() => onOpenModal('backups')} />
         <ActionRow icon="wand" label={t('maintenance')} onClick={() => onOpenModal('maintenance')} />
         <ActionRow icon="chart" label={t('statistics')} onClick={() => onOpenModal('statistics')} />
       </section>
       <section className="ds-g ds-g--end">
-        <GroupHead n={3}>{t('dangerZone')}</GroupHead>
+        <GroupHead icon="warning">{t('dangerZone')}</GroupHead>
         <ActionRow icon="trash" label={t('deleteRead')} onClick={() => onOpenModal('deleteAll')} />
       </section>
     </Rail>

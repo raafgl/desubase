@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { countSeries, countVolumes, useTranslation, withThousands } from '../../i18n';
 import type { Manga, MangaFilter } from '../../types';
-import { Icon } from '../ui/Icon';
+import { FACT_ICONS, Icon } from '../ui/Icon';
 import { GroupHead } from '../ui/Menu';
 import { Modal } from '../ui/Modal';
 
@@ -111,15 +111,24 @@ export function StatisticsModal({ mangas, onFilter, onPublisher, onClose }: Stat
       <div className="ds-body" data-lenis-prevent>
         <dl className="ds-cells ds-cells--3 ds-kpi">
           <div>
-            <dt className="ds-lab">{t('totalSeries')}</dt>
+            <dt className="ds-lab">
+              <Icon name="library" size={20} />
+              {t('totalSeries')}
+            </dt>
             <dd>{number(mangas.length)}</dd>
           </div>
           <div>
-            <dt className="ds-lab">{t('totalVolumes')}</dt>
+            <dt className="ds-lab">
+              <Icon name={FACT_ICONS.volumes} size={20} />
+              {t('totalVolumes')}
+            </dt>
             <dd>{number(stats.volumes)}</dd>
           </div>
           <div>
-            <dt className="ds-lab">{t('averageScore')}</dt>
+            <dt className="ds-lab">
+              <Icon name={FACT_ICONS.score} size={20} />
+              {t('averageScore')}
+            </dt>
             <dd>
               {stats.average === null ? '—' : number(stats.average, 1)}
               <small> / 10</small>
@@ -129,7 +138,7 @@ export function StatisticsModal({ mangas, onFilter, onPublisher, onClose }: Stat
         {mangas.length > 0 && (
           <>
             <section className="ds-g">
-              <GroupHead n={1}>{t('scoreDistribution')}</GroupHead>
+              <GroupHead icon={FACT_ICONS.score}>{t('scoreDistribution')}</GroupHead>
               <div className="ds-dist">
                 {stats.scores
                   .map((count, score) => (
@@ -150,7 +159,7 @@ export function StatisticsModal({ mangas, onFilter, onPublisher, onClose }: Stat
               </div>
             </section>
             <section className="ds-g">
-              <GroupHead n={2} aside={`${stats.demographies.length} ${t('demographies')}`}>
+              <GroupHead icon={FACT_ICONS.demography} aside={`${stats.demographies.length} ${t('demographies')}`}>
                 {t('demography')}
               </GroupHead>
               <div className="ds-cells ds-cells--2">
@@ -160,7 +169,7 @@ export function StatisticsModal({ mangas, onFilter, onPublisher, onClose }: Stat
               </div>
             </section>
             <section className="ds-g">
-              <GroupHead n={3} aside={`${stats.publishers.length} ${t('publishers')}`}>
+              <GroupHead icon={FACT_ICONS.publisher} aside={`${stats.publishers.length} ${t('publishers')}`}>
                 {t('publisher')}
               </GroupHead>
               <div className="ds-cells ds-cells--2">
@@ -181,7 +190,7 @@ export function StatisticsModal({ mangas, onFilter, onPublisher, onClose }: Stat
               )}
             </section>
             <section className="ds-g">
-              <GroupHead n={4}>{t('seriesByYear')}</GroupHead>
+              <GroupHead icon={FACT_ICONS.readingYear}>{t('seriesByYear')}</GroupHead>
               <div className="ds-cells ds-cells--4">
                 {stats.years.map((year) => (
                   <button

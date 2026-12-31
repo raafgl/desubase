@@ -115,9 +115,10 @@ export async function openApp(page: Page, prepare?: (files: Store['files']) => v
   const store = new Store();
   prepare?.(store.files);
   await page.route('https://api.github.com/**', store.answer);
-  await page.addInitScript(() =>
-    localStorage.setItem('desubase-github', JSON.stringify({ owner: 'someone', repo: 'data', token: 'key' }))
-  );
+  await page.addInitScript(() => {
+    // It runs on every load, and what the app has kept since must last.
+    localStorage['desubase-github'] ??= JSON.stringify({ owner: 'someone', repo: 'data', token: 'key' });
+  });
   await page.goto('/');
   await expect(page.locator('.ds-shelves button')).toHaveCount(3);
   return store;

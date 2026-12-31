@@ -1,7 +1,8 @@
 import { type Language, useTranslation } from '../../i18n';
 import { STATUS_NAMES } from '../../lib/pending';
 import type { PendingSeries, Progress } from '../../types';
-import { Icon } from '../ui/Icon';
+import { Icon, SHELF_ICONS } from '../ui/Icon';
+import { ActionRow } from '../ui/Menu';
 import { ChapterField } from './ChapterField';
 import { Fact, SeriesSheet, type SeriesSheetProps, SheetNotes } from './SeriesSheet';
 
@@ -46,16 +47,30 @@ export function ReadingModal({
       badge={fresh > 0 && <div className="ds-badge">{t(fresh === 1 ? 'freshOne' : 'freshMany', { n: fresh })}</div>}
       cells={
         <>
-          <Fact name={t('lastChapter')}>{chapter}</Fact>
-          <Fact name={t('chapterDate')}>{chapterDate && formatDay(chapterDate, language)}</Fact>
-          <Fact name={t('readUpTo')}>
+          <Fact icon="lastChapter" name={t('lastChapter')}>
+            {chapter}
+          </Fact>
+          <Fact icon="chapterDate" name={t('chapterDate')}>
+            {chapterDate && formatDay(chapterDate, language)}
+          </Fact>
+          <Fact icon="readUpTo" name={t('readUpTo')}>
             <ChapterField key={`${series.id}-${seen}`} seen={seen} onChange={onChapter} />
           </Fact>
-          <Fact name={t('volumes')}>{series.volumes ? String(series.volumes) : t('noVolumes')}</Fact>
-          <Fact name={t('statusInJapan')}>{t(STATUS_NAMES[series.status])}</Fact>
-          <Fact name={t('publicationYear')}>{series.year || undefined}</Fact>
-          <Fact name={t('demography')}>{series.demography}</Fact>
-          <Fact name={t('publisher')}>{series.publisher}</Fact>
+          <Fact icon="volumes" name={t('volumes')}>
+            {series.volumes ? String(series.volumes) : t('noVolumes')}
+          </Fact>
+          <Fact icon="status" name={t('statusInJapan')}>
+            {t(STATUS_NAMES[series.status])}
+          </Fact>
+          <Fact icon="publicationYear" name={t('publicationYear')}>
+            {series.year || undefined}
+          </Fact>
+          <Fact icon="demography" name={t('demography')}>
+            {series.demography}
+          </Fact>
+          <Fact icon="publisher" name={t('publisher')}>
+            {series.publisher}
+          </Fact>
         </>
       }
       footer={
@@ -65,38 +80,24 @@ export function ReadingModal({
             {t(upToDate ? 'isUpToDate' : 'upToDate')}
           </button>
           <button type="button" onClick={onFinish} className="ui-hover">
-            <Icon name="star" />
+            <Icon name={SHELF_ICONS.shelfRead} />
             {t('finishedReading')}
           </button>
         </>
       }
     >
-      {romaji && <SheetNotes title={t('otherTitles')}>{romaji}</SheetNotes>}
-      {chapterUrl && (
-        <div className="ds-detail__notes">
-          <a href={chapterUrl} target="_blank" rel="noopener noreferrer" className="ds-link">
-            {t('readChapter', { n: chapter ?? '' })}
-          </a>
-        </div>
-      )}
-      <div className="ds-detail__notes ds-detail__links">
-        <button type="button" onClick={onEdit} className="ds-link">
-          {t('editFacts')}
-        </button>
-        <button type="button" onClick={onReturn} className="ds-link">
-          {t('returnToPending')}
-        </button>
-        {onDelete && (
-          <button type="button" onClick={onDelete} className="ds-link">
-            {t('delete')}
-          </button>
-        )}
-        {url && (
-          <a href={url} target="_blank" rel="noopener noreferrer" className="ds-link">
-            {t('seeOnMangaUpdates')}
-          </a>
-        )}
+      <div className="ds-acts">
+        {chapterUrl && <ActionRow icon="book" label={t('readChapter', { n: chapter ?? '' })} href={chapterUrl} />}
+        <ActionRow icon="pen" label={t('editFacts')} onClick={onEdit} />
+        <ActionRow icon="undo" label={t('returnToPending')} onClick={onReturn} />
+        {onDelete && <ActionRow icon="trash" label={t('delete')} onClick={onDelete} />}
+        {url && <ActionRow icon="globe" label={t('seeOnMangaUpdates')} href={url} />}
       </div>
+      {romaji && (
+        <SheetNotes icon="otherTitles" title={t('otherTitles')}>
+          {romaji}
+        </SheetNotes>
+      )}
     </SeriesSheet>
   );
 }

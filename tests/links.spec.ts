@@ -26,7 +26,7 @@ test('a post on X fills in a reading with what it says', async ({ page }) => {
   await link(page).press('Enter');
   await expect(page.getByPlaceholder('Ej.: Monster')).toHaveValue('Red Kite', { timeout: 10_000 });
   await expect(page.locator('textarea')).toHaveValue('Una lectura redonda.\n\nVolveré a ella.');
-  await expect(page.getByLabel('Año de lectura')).toHaveValue('2024');
+  await expect(page.getByLabel('Leída en')).toHaveValue('2024');
   expect(store.asked).toEqual(['https://x.com/someone/status/1234567890123456789']);
 });
 
