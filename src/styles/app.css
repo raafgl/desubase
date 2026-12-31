@@ -555,12 +555,19 @@ section .series-grid-container {
 .series-row--reading {
   grid-template-columns: 56px minmax(0, 1fr) 208px 96px 112px 120px;
 }
+/* What it lacks takes more room than a score. */
+.series-row--gaps {
+  grid-template-columns: 56px minmax(0, 1fr) 208px 96px 112px 160px;
+}
 @media (max-width: 1023px) {
   .series-row {
     grid-template-columns: 56px minmax(0, 1fr) 176px 96px 60px;
   }
   .series-row--reading {
     grid-template-columns: 56px minmax(0, 1fr) 176px 96px 120px;
+  }
+  .series-row--gaps {
+    grid-template-columns: 56px minmax(0, 1fr) 176px 96px 160px;
   }
   .series-row__demography {
     display: none;

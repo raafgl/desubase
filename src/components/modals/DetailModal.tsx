@@ -3,7 +3,7 @@ import { Icon } from '../ui/Icon';
 import { Fact, SeriesSheet, type SeriesSheetProps, SheetNotes } from './SeriesSheet';
 
 interface DetailModalProps extends SeriesSheetProps {
-  onEdit: () => void;
+  onEdit: (field?: 'demography' | 'publisher') => void;
   onDelete: () => void;
   onPublisher: (publisher: string) => void;
   onYear: (year: number) => void;
@@ -37,10 +37,10 @@ export function DetailModal({ onEdit, onDelete, onPublisher, onYear, ...sheet }:
               <Icon name="arrow-right" size={16} />
             </button>
           </Fact>
-          <Fact icon="demography" name={t('demography')}>
+          <Fact icon="demography" name={t('demography')} onFill={() => onEdit('demography')}>
             {demography}
           </Fact>
-          <Fact icon="publisher" name={t('publisher')}>
+          <Fact icon="publisher" name={t('publisher')} onFill={() => onEdit('publisher')}>
             {publisher && (
               <button
                 type="button"
@@ -57,7 +57,7 @@ export function DetailModal({ onEdit, onDelete, onPublisher, onYear, ...sheet }:
       }
       footer={
         <>
-          <button type="button" onClick={onEdit} className="ui-hover">
+          <button type="button" onClick={() => onEdit()} className="ui-hover">
             <Icon name="pen" />
             {t('edit')}
           </button>

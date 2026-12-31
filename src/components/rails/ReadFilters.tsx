@@ -4,6 +4,7 @@ import { DEFAULT_FILTER, isDefaultFilter, isRestricted } from '../../lib/query';
 import { uniqueSorted } from '../../lib/text';
 import { DEMOGRAPHIES, type Manga, type MangaFilter, type SortField } from '../../types';
 import { ActionRow } from '../ui/Menu';
+import { GapFilter } from './GapFilter';
 import { Checks, FoldRow, Range, rangeText, SortRow, useFoldRows } from './FilterRows';
 
 const SORT_FIELDS: SortField[] = ['score', 'title', 'readingYear', 'volumes', 'demography', 'publisher'];
@@ -95,6 +96,7 @@ export function ReadFilters({ mangas, filter, onChange }: ReadFiltersProps) {
           />
         </FoldRow>
       )}
+      <GapFilter series={mangas} value={filter.gap} onPick={(gap) => change({ gap })} {...row('gap')} />
       {!isDefaultFilter(filter) && (
         <ActionRow
           icon="close"

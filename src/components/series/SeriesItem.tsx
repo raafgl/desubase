@@ -1,8 +1,8 @@
 import { type ComponentType, type CSSProperties, type KeyboardEvent, memo } from 'react';
 import { countVolumes, useTranslation } from '../../i18n';
-import { editionsOf, pendingOf, progressOf } from '../../lib/pending';
+import { editionsOf, gapsOf, pendingOf, progressOf } from '../../lib/pending';
 import type { Manga } from '../../types';
-import { Icon } from '../ui/Icon';
+import { FACT_ICONS, Icon } from '../ui/Icon';
 import { Cover } from './Cover';
 
 export interface SeriesItemProps {
@@ -12,11 +12,14 @@ export interface SeriesItemProps {
   /** Position on the page, for the staggered entrance. */
   index: number;
   onOpen: (manga: Manga) => void;
+  /** Whether to say what it lacks, instead of its score or editions. */
+  showGaps?: boolean;
 }
 
 /** Everything both presentations share: opening, spoken name and entrance. */
-function useItem({ manga, index, onOpen }: SeriesItemProps) {
+function useItem({ manga, index, onOpen, showGaps }: SeriesItemProps) {
   const { t } = useTranslation();
+  const gaps = showGaps ? gapsOf(manga) : [];
   const score = Math.round(manga.score);
   const pending = pendingOf(manga);
   const year = pending ? pending.year : manga.readingYear;
@@ -32,13 +35,19 @@ function useItem({ manga, index, onOpen }: SeriesItemProps) {
   };
   return {
     t,
+    gaps,
     year,
     /** The company worth knowing: who sells it, for a series still to be bought. */
     publisher: pending ? (pending.licenseEs ?? pending.licenseEn ?? manga.publisher) : manga.publisher,
     /** Set only for a series being read. */
     progress,
     /** The score, the languages it can be bought in or the chapters out. */
-    badge: progress ? (
+    badge: gaps.length ? (
+      <>
+        <Icon name={gaps.length > 1 ? 'incomplete' : FACT_ICONS[gaps[0]]} size={16} />
+        {gaps.length > 1 ? t('gapMany', { n: gaps.length }) : t('gapSome', { name: t(gaps[0]).toLowerCase() })}
+      </>
+    ) : progress ? (
       news && (
         <>
           {progress.seen !== undefined && !progress.fresh && <Icon name="check" size={16} />}
@@ -77,6 +86,7 @@ const same = (a: SeriesItemProps, b: SeriesItemProps) =>
   progressOf(a.manga)?.seen === progressOf(b.manga)?.seen &&
   a.cover === b.cover &&
   a.index === b.index &&
+  a.showGaps === b.showGaps &&
   a.onOpen === b.onOpen;
 
 export const SeriesCard: ComponentType<SeriesItemProps> = memo((item: SeriesItemProps) => {
@@ -120,11 +130,11 @@ export const SeriesCard: ComponentType<SeriesItemProps> = memo((item: SeriesItem
 
 export const SeriesRow: ComponentType<SeriesItemProps> = memo((item: SeriesItemProps) => {
   const { manga, cover } = item;
-  const { t, year, publisher, progress, badge, props } = useItem(item);
+  const { t, gaps, year, publisher, progress, badge, props } = useItem(item);
   return (
     <div
       {...props}
-      className={`stagger-item series-list-item series-row ${progress ? 'series-row--reading' : ''} ui-hover`}
+      className={`stagger-item series-list-item series-row ${gaps.length ? 'series-row--gaps' : progress ? 'series-row--reading' : ''} ui-hover`}
     >
       <div className="series-row__cover">
         <Cover manga={manga} src={cover} />

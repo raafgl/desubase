@@ -20,6 +20,8 @@ interface DatabaseViewProps {
   columns: GridColumns;
   onPage: (page: number) => void;
   onOpen: (manga: Manga) => void;
+  /** Whether the cards say what each series lacks. */
+  showGaps?: boolean;
   /** The choice between read and pending, if there is one. */
   shelves?: ReactNode;
   /** Shown when there are no series. */
@@ -37,6 +39,7 @@ export function DatabaseView({
   columns,
   onPage,
   onOpen,
+  showGaps,
   shelves,
   empty,
 }: DatabaseViewProps) {
@@ -61,6 +64,7 @@ export function DatabaseView({
         viewMode={viewMode}
         columns={columns}
         onOpen={onOpen}
+        showGaps={showGaps}
       />
       {pages > 1 && (
         <nav className="ds-pager" aria-label={t('pages')}>

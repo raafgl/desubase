@@ -68,7 +68,7 @@ import {
 } from './lib/mangaForm';
 import { notify } from './lib/notices';
 import { keepPlace, type Place, readPlace } from './lib/place';
-import { progressOf, pendingOf } from './lib/pending';
+import { hasGap, progressOf, pendingOf } from './lib/pending';
 import { sameTitle } from './lib/text';
 import {
   buildSegments,
@@ -103,9 +103,16 @@ import type {
   ViewMode,
 } from './types';
 
+type Fillable = 'demography' | 'publisher';
 /** The modal on screen. `list` has the ids that "previous" and "next" go through. */
 type ModalState =
-  | { name: 'detail' | 'edit' | 'delete' | 'replaceDraft'; id: string; list: string[]; fromDetail: boolean }
+  | {
+      name: 'detail' | 'edit' | 'delete' | 'replaceDraft';
+      id: string;
+      list: string[];
+      fromDetail: boolean;
+      field?: Fillable;
+    }
   | { name: MenuModal | 'allUpToDate' | 'index' }
   /** What was searched is going to the form, where there is another series already. */
   | { name: 'replaceDraftWith'; title: string };
@@ -203,6 +210,7 @@ export function App() {
   );
   const visibleReading = useMemo(() => queryReading(reading, readingFilter), [reading, readingFilter]);
   const visible: Manga[] = { read: visibleRead, reading: visibleReading, pending: visiblePending }[shelf];
+  const gap = { read: filter.gap, reading: undefined, pending: pendingFilter.gap }[shelf];
   const field = { read: filter, reading: readingFilter, pending: pendingFilter }[shelf].sortField;
   const restricted = { read: isRestricted(filter), reading: false, pending: isPendingRestricted(pendingFilter) }[shelf];
   const isDefault = {
@@ -349,11 +357,13 @@ export function App() {
     }
   };
   /** The cover has to be ready before the form opens, to know later whether it was changed. */
-  const openEdit = async (target: PendingManga) => {
+  const openEdit = async (target: PendingManga, field?: Fillable) => {
     const { progress, pending: facts } = target;
     const coverImage = await adoptCover(facts);
     editing.current = fillForm({ ...emptyForm(), shelf: progress ? 'reading' : 'pending' }, facts, coverImage);
-    setModal((current) => (current && 'id' in current ? { ...current, name: 'edit', fromDetail: true } : current));
+    setModal((current) =>
+      current && 'id' in current ? { ...current, name: 'edit', fromDetail: true, field } : current
+    );
   };
   const saveEdit = async (values: FormValues) => {
     if (!manga) return false;
@@ -370,6 +380,13 @@ export function App() {
       notify(t('noticeSaveError'), 'error');
       return false;
     }
+  };
+
+  /** Going through the ones that lack something, the next one follows as soon as it is given. */
+  const afterEdit = (values: FormValues) => {
+    if (!series || !gap || hasGap(values, gap) || view !== 'database') return backToDetail();
+    const next = siblings[position + 1];
+    setModal(next ? { ...series, id: next, name: 'detail' } : null);
   };
 
   /** Returns its id, or nothing when it could not be saved. */
@@ -584,6 +601,7 @@ export function App() {
         columns={columns}
         onPage={changePage}
         onOpen={openFromDatabase}
+        showGaps={!!gap}
         shelves={
           (available.pending || available.reading) && (
             <Shelves
@@ -638,8 +656,10 @@ export function App() {
           <EditModal
             id={manga.id}
             initial={editing.current}
+            field={modal.field}
             mangas={everything}
             onSave={saveEdit}
+            onSaved={afterEdit}
             onClose={backToDetail}
           />
         );
@@ -665,7 +685,7 @@ export function App() {
             onChapter={(chapter) => void setChapter(unread, chapter)}
             onFinish={() => askToRead(unread)}
             onReturn={() => decide(unread, recoverPending, 'noticeRecovered')}
-            onEdit={() => void openEdit(unread)}
+            onEdit={(fact) => void openEdit(unread, fact)}
             onDelete={unread.added ? askToDelete : undefined}
           />
         );
@@ -680,7 +700,7 @@ export function App() {
             onRead={() => askToRead(unread)}
             onDrop={() => decide(unread, dropPending, 'noticeDropped', true)}
             onRecover={() => decide(unread, recoverPending, 'noticeRecovered', true)}
-            onEdit={() => void openEdit(unread)}
+            onEdit={(fact) => void openEdit(unread, fact)}
             onDelete={unread.added ? askToDelete : undefined}
           />
         );
@@ -688,9 +708,9 @@ export function App() {
       return (
         <DetailModal
           {...sheet}
-          onEdit={() => {
+          onEdit={(field) => {
             editing.current = formOf(manga);
-            setModal({ ...modal, name: 'edit', fromDetail: true });
+            setModal({ ...modal, name: 'edit', fromDetail: true, field });
           }}
           onDelete={askToDelete}
           onPublisher={showPublisher}

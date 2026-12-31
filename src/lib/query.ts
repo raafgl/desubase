@@ -10,7 +10,7 @@ import type {
   Segment,
   VolumeRange,
 } from '../types';
-import { pendingOf, progressOf } from './pending';
+import { hasGap, pendingOf, progressOf } from './pending';
 import { plain } from './text';
 
 export const DEFAULT_FILTER: MangaFilter = {
@@ -23,6 +23,7 @@ export const DEFAULT_FILTER: MangaFilter = {
 export const isRestricted = (filter: MangaFilter) =>
   filter.demographies.length > 0 ||
   filter.publishers.length > 0 ||
+  filter.gap !== undefined ||
   [filter.minScore, filter.maxScore, filter.minYear, filter.maxYear].some((limit) => limit !== undefined);
 
 export const isDefaultFilter = (filter: MangaFilter) =>
@@ -65,6 +66,7 @@ export function queryMangas(mangas: Manga[], filter: MangaFilter) {
       (manga) =>
         (!demographies.size || demographies.has(plain(manga.demography).trim())) &&
         (!publishers.size || publishers.has(plain(manga.publisher).trim())) &&
+        (!filter.gap || hasGap(manga, filter.gap)) &&
         Math.round(manga.score) >= minScore &&
         Math.round(manga.score) <= maxScore &&
         manga.readingYear >= minYear &&
@@ -84,8 +86,17 @@ export const DEFAULT_PENDING_FILTER: PendingFilter = {
   genres: [],
 };
 
-export const isPendingRestricted = ({ dropped, license, status, volumes, genres, award, mangadex }: PendingFilter) =>
-  dropped || genres.length > 0 || [license, status, volumes, award, mangadex].some((value) => value !== undefined);
+export const isPendingRestricted = ({
+  dropped,
+  license,
+  status,
+  volumes,
+  genres,
+  award,
+  mangadex,
+  gap,
+}: PendingFilter) =>
+  dropped || genres.length > 0 || [license, status, volumes, award, mangadex, gap].some((value) => value !== undefined);
 
 export const isDefaultPendingFilter = (filter: PendingFilter) =>
   !isPendingRestricted(filter) && filter.sortField === 'title' && filter.sortOrder === 'asc';
@@ -106,6 +117,7 @@ export function queryPending(series: PendingManga[], filter: PendingFilter) {
   const { license, status, volumes, genres, award, mangadex } = filter;
   const direction = filter.sortOrder === 'desc' ? -1 : 1;
   return series
+    .filter((manga) => !filter.gap || hasGap(manga, filter.gap))
     .filter(
       ({ pending }) =>
         (!license || LICENSED[license](!!pending.licenseEs, !!pending.licenseEn)) &&
