@@ -27,6 +27,13 @@ html[data-mode='dark'],
 html[data-mode='dark'] [data-view] {
   --float: color-mix(in srgb, var(--deep) 70%, #0d0a1a);
 }
+/* Page background. As tall as the screen without the address bar, so it stays still when the bar hides. */
+.ds-backdrop {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 100vh;
+  height: 100lvh;
+}
 /* Secondary text. */
 .series-card__foot,
 .series-row :is(small, .series-row__who),
