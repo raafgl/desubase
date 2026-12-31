@@ -1,10 +1,10 @@
 import { AnimatePresence } from 'motion/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from '../../i18n';
-import { type FormValues, sameForm } from '../../lib/mangaForm';
+import { type FieldName, type FormValues, sameForm } from '../../lib/mangaForm';
 import type { Manga } from '../../types';
 import { MangaForm } from '../form/MangaForm';
-import { useMangaForm } from '../form/useMangaForm';
+import { fieldId, useMangaForm } from '../form/useMangaForm';
 import { Icon } from '../ui/Icon';
 import { ConfirmModal, Modal } from '../ui/Modal';
 
@@ -13,25 +13,32 @@ const FORM_ID = 'edit-series-form';
 interface EditModalProps {
   id: string;
   initial: FormValues;
+  /** The one to begin with. */
+  field?: FieldName;
   /** Series it could be a repetition of. */
   mangas: Manga[];
   /** Resolves to false when it could not be saved. */
   onSave: (values: FormValues) => Promise<boolean>;
+  onSaved: (values: FormValues) => void;
   onClose: () => void;
 }
 
-export function EditModal({ id, initial, mangas, onSave, onClose }: EditModalProps) {
+export function EditModal({ id, initial, field, mangas, onSave, onSaved, onClose }: EditModalProps) {
   const { t } = useTranslation();
   const form = useMangaForm(() => initial);
   const [saving, setSaving] = useState(false);
   const [asking, setAsking] = useState(false);
+
+  useEffect(() => {
+    if (field) document.getElementById(fieldId(field))?.focus();
+  }, [field]);
 
   const save = async () => {
     if (saving) return;
     const values = form.submit();
     if (!values) return;
     setSaving(true);
-    if (await onSave(values)) onClose();
+    if (await onSave(values)) onSaved(values);
     else setSaving(false);
   };
   const cancel = () => (sameForm(form.values, initial) ? onClose() : setAsking(true));

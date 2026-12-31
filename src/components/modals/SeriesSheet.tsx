@@ -144,13 +144,32 @@ export function SeriesSheet({
   );
 }
 
-export const Fact = ({ icon, name, children }: { icon: FactName; name: string; children: ReactNode }) => (
+/** In the place of a fact nobody has given yet. */
+function FillIn({ onClick }: { onClick: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <button type="button" onClick={onClick} className="ds-link ds-link--go">
+      {t('complete')}
+      <Icon name="arrow-right" size={16} />
+    </button>
+  );
+}
+
+interface FactProps {
+  icon: FactName;
+  name: string;
+  /** Leads to where it can be given, when it is missing. */
+  onFill?: () => void;
+  children: ReactNode;
+}
+
+export const Fact = ({ icon, name, onFill, children }: FactProps) => (
   <div>
     <dt className="ds-lab">
       <Icon name={FACT_ICONS[icon]} size={16} />
       {name}
     </dt>
-    <dd>{children || '—'}</dd>
+    <dd>{children || (onFill ? <FillIn onClick={onFill} /> : '—')}</dd>
   </div>
 );
 

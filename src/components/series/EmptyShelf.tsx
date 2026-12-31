@@ -24,10 +24,15 @@ export function EmptyShelf(props: EmptyShelfProps) {
   }
   const { dropped: inDropped, ...limits } = pendingFilter;
   if (shelf === 'read' ? isRestricted(filter) : isPendingRestricted({ ...limits, dropped: false })) {
+    const { gap } = shelf === 'read' ? filter : pendingFilter;
     const reset = () =>
       shelf === 'read' ? onFilter(DEFAULT_FILTER) : onPendingFilter({ ...DEFAULT_PENDING_FILTER, dropped: inDropped });
     return (
-      <EmptyState symbol="database" title={t('noMatchTitle')} text={t('noMatchFilters')}>
+      <EmptyState
+        symbol="database"
+        title={t(gap ? 'gapEmptyTitle' : 'noMatchTitle')}
+        text={t(gap ? 'gapEmptyText' : 'noMatchFilters')}
+      >
         <button type="button" onClick={reset} className="ds-main ui-hover">
           <Icon name="close" size={16} />
           {t('resetFilters')}

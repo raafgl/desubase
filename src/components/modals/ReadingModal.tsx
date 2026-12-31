@@ -13,7 +13,7 @@ interface ReadingModalProps extends SeriesSheetProps {
   onChapter: (chapter: string) => void;
   onFinish: () => void;
   onReturn: () => void;
-  onEdit: () => void;
+  onEdit: (field?: 'demography' | 'publisher') => void;
   /** Only for the ones added in the app. */
   onDelete?: () => void;
 }
@@ -65,10 +65,10 @@ export function ReadingModal({
           <Fact icon="publicationYear" name={t('publicationYear')}>
             {series.year || undefined}
           </Fact>
-          <Fact icon="demography" name={t('demography')}>
+          <Fact icon="demography" name={t('demography')} onFill={() => onEdit('demography')}>
             {series.demography}
           </Fact>
-          <Fact icon="publisher" name={t('publisher')}>
+          <Fact icon="publisher" name={t('publisher')} onFill={() => onEdit('publisher')}>
             {series.publisher}
           </Fact>
         </>
@@ -93,7 +93,7 @@ export function ReadingModal({
     >
       <div className="ds-acts">
         {chapterUrl && <ActionRow icon="book" label={t('readChapter', { n: chapter ?? '' })} href={chapterUrl} />}
-        <ActionRow icon="pen" label={t('editFacts')} onClick={onEdit} />
+        <ActionRow icon="pen" label={t('editFacts')} onClick={() => onEdit()} />
         <ActionRow icon="undo" label={t('returnToPending')} onClick={onReturn} />
         {onDelete && <ActionRow icon="trash" label={t('delete')} onClick={onDelete} />}
         {url && <ActionRow icon="globe" label={t('seeOnMangaUpdates')} href={url} />}

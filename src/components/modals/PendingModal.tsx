@@ -12,7 +12,7 @@ interface PendingModalProps extends SeriesSheetProps {
   onRead: () => void;
   onDrop: () => void;
   onRecover: () => void;
-  onEdit: () => void;
+  onEdit: (field?: 'demography' | 'publisher') => void;
   /** Only for the ones added in the app. */
   onDelete?: () => void;
 }
@@ -45,7 +45,7 @@ export function PendingModal({
           <Fact icon="publicationYear" name={t('publicationYear')}>
             {series.year || undefined}
           </Fact>
-          <Fact icon="demography" name={t('demography')}>
+          <Fact icon="demography" name={t('demography')} onFill={() => onEdit('demography')}>
             {series.demography}
           </Fact>
           <Fact icon="licenseEs" name={t('licenseEs')}>
@@ -54,7 +54,7 @@ export function PendingModal({
           <Fact icon="licenseEn" name={t('licenseEn')}>
             {series.licenseEn ?? t('licenseNone')}
           </Fact>
-          <Fact icon="publisher" name={t('publisher')}>
+          <Fact icon="publisher" name={t('publisher')} onFill={() => onEdit('publisher')}>
             {series.publisher}
           </Fact>
           <Fact icon="mangadex" name="MangaDex">
@@ -80,7 +80,7 @@ export function PendingModal({
       }
     >
       <div className="ds-acts">
-        <ActionRow icon="pen" label={t('editFacts')} onClick={onEdit} />
+        <ActionRow icon="pen" label={t('editFacts')} onClick={() => onEdit()} />
         {onDelete && <ActionRow icon="trash" label={t('delete')} onClick={onDelete} />}
         {url && <ActionRow icon="globe" label={t('seeOnMangaUpdates')} href={url} />}
       </div>

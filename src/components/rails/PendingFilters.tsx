@@ -4,6 +4,7 @@ import { genreName } from '../../lib/pending';
 import { DEFAULT_PENDING_FILTER, isDefaultPendingFilter, isPendingRestricted } from '../../lib/query';
 import type { PendingFilter, PendingManga, PendingSortField, VolumeRange } from '../../types';
 import { ActionRow } from '../ui/Menu';
+import { GapFilter } from './GapFilter';
 import { Checks, Choice, FoldRow, SortRow, useFoldRows } from './FilterRows';
 import { FACT_ICONS, type IconName, SHELF_ICONS } from '../ui/Icon';
 
@@ -121,6 +122,7 @@ export function PendingFilters({ series, dropped, filter, onChange }: PendingFil
         ['yes', t('mangadexYes')],
         ['no', t('mangadexNo')],
       ])}
+      <GapFilter series={series} value={filter.gap} onPick={(gap) => change({ gap })} {...row('gap')} />
       <ActionRow
         icon={filter.dropped ? SHELF_ICONS.shelfPending : SHELF_ICONS.shelfDropped}
         label={filter.dropped ? t('seePending') : `${t('seeDropped')} (${withThousands(t, dropped)})`}

@@ -93,9 +93,10 @@ interface SeriesGroupsProps {
   viewMode: ViewMode;
   columns: GridColumns;
   onOpen: (manga: Manga) => void;
+  showGaps?: boolean;
 }
 
-export function SeriesGroups({ groups, field, viewMode, columns, onOpen }: SeriesGroupsProps) {
+export function SeriesGroups({ groups, field, viewMode, columns, onOpen, showGaps }: SeriesGroupsProps) {
   const isDesktop = useIsDesktop();
   const isWide = useMediaQuery('(min-width: 1280px)');
   const width = useWindowWidth();
@@ -114,6 +115,7 @@ export function SeriesGroups({ groups, field, viewMode, columns, onOpen }: Serie
                   cover={coverSrc(manga.coverImage)}
                   index={index++}
                   onOpen={onOpen}
+                  showGaps={showGaps}
                 />
               ))}
             </div>
@@ -134,7 +136,14 @@ export function SeriesGroups({ groups, field, viewMode, columns, onOpen }: Serie
       style={span ? { gridTemplateColumns: `repeat(${span}, minmax(0, 1fr))` } : undefined}
     >
       {group.mangas.map((manga) => (
-        <SeriesCard key={manga.id} manga={manga} cover={coverSrc(manga.coverImage)} index={index++} onOpen={onOpen} />
+        <SeriesCard
+          key={manga.id}
+          manga={manga}
+          cover={coverSrc(manga.coverImage)}
+          index={index++}
+          onOpen={onOpen}
+          showGaps={showGaps}
+        />
       ))}
     </div>
   );

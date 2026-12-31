@@ -1,5 +1,5 @@
 import type { Language, StringKey } from '../i18n';
-import type { EditableFact, Manga, OwnSeries, PendingManga, PendingSeries, Progress } from '../types';
+import type { EditableFact, Gap, Manga, OwnSeries, PendingManga, PendingSeries, Progress } from '../types';
 
 const isPending = (manga: Manga): manga is PendingManga => 'pending' in manga;
 /** What the catalogue says of it, or undefined for a series of the collection. */
@@ -7,6 +7,19 @@ export const pendingOf = (manga: Manga): PendingSeries | undefined => (isPending
 
 /** How far someone is with it, or undefined for a series that is not being read. */
 export const progressOf = (manga: Manga): Progress | undefined => (isPending(manga) ? manga.progress : undefined);
+
+export const GAPS: Gap[] = ['demography', 'publisher', 'cover'];
+/** What is still to be filled in. */
+export function gapsOf(manga: Pick<Manga, 'demography' | 'publisher' | 'coverImage'>): Gap[] {
+  const has = {
+    demography: !!manga.demography,
+    publisher: !!manga.publisher,
+    cover: !!manga.coverImage || ('pending' in manga && !!(manga as PendingManga).pending.cover),
+  };
+  return GAPS.filter((gap) => !has[gap]);
+}
+export const hasGap = (manga: Parameters<typeof gapsOf>[0], gap: Gap | 'any') =>
+  gap === 'any' ? gapsOf(manga).length > 0 : gapsOf(manga).includes(gap);
 
 export const STATUS_NAMES: Record<PendingSeries['status'], StringKey> = {
   finished: 'statusFinished',

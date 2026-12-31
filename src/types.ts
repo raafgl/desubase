@@ -140,6 +140,8 @@ export interface MangaFilter {
   /** Empty lists and undefined limits mean "no restriction". */
   demographies: string[];
   publishers: string[];
+  /** Only the ones that lack this. */
+  gap?: Gap | 'any';
   minScore?: number;
   maxScore?: number;
   minYear?: number;
@@ -147,6 +149,9 @@ export interface MangaFilter {
 }
 
 export type VolumeRange = '0' | '1' | '2-5' | '6-10' | '11-20' | '21-';
+/** A fact worth completing by hand. */
+export type Gap = 'demography' | 'publisher' | 'cover';
+
 export interface PendingFilter {
   /** Dropped series are kept apart, in case one is wanted back. */
   dropped: boolean;
@@ -159,6 +164,8 @@ export interface PendingFilter {
   genres: string[];
   award?: 'any' | 'Tsugi Manga' | 'Kono Manga' | 'Manga Taishō';
   mangadex?: 'yes' | 'no';
+  /** Only the ones that lack this. */
+  gap?: Gap | 'any';
 }
 
 export interface ReadingFilter {
