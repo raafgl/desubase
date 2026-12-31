@@ -105,8 +105,8 @@ test('what can be pressed in a sheet does not look like what only informs', asyn
     sheet
       .locator(selector)
       .first()
-      .evaluate((element) => getComputedStyle(element).backgroundColor);
+      .evaluate((element) => getComputedStyle(element).backgroundImage);
   await expect(sheet.locator('.ds-acts .ds-act').first()).toBeVisible();
-  expect(await fill('.ds-cells > *')).toBe('rgba(0, 0, 0, 0)');
-  expect(await fill('.ds-acts .ds-act')).toBe('rgb(255, 252, 239)');
+  expect(await fill('.ds-cells > *')).toBe('none');
+  expect(await fill('.ds-acts .ds-act')).toContain('linear-gradient');
 });
