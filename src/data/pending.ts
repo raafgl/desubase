@@ -47,7 +47,7 @@ const nameWords = (authors: string) =>
     .flatMap((name) => plain(name).split(/[^\p{L}]+/u))
     .filter((word) => word.length > 2);
 
-const allTitles = ({ title, titleEs, titleEn, romaji, names = [] }: PendingSeries) =>
+const allTitles = ({ title, titleEs, titleEn, romaji, names = [] }: Identity) =>
   [title, titleEs, titleEn, romaji, ...names].filter((name): name is string => !!name);
 
 interface CatalogueEntry {
@@ -76,6 +76,23 @@ function readMatcher(mangas: Manga[]) {
     });
 }
 
+/** What tells one series from another. */
+export type Identity = Partial<PendingSeries> & Pick<PendingSeries, 'title' | 'authors'>;
+
+/** Whether an entry is that series: they lead to the same page, or share a title and an author. */
+function sameMatcher(series: Identity) {
+  const titles = new Set(allTitles(series).map(titleKey).filter(Boolean));
+  const words = new Set(nameWords(series.authors));
+  const authors = plain(series.authors).trim();
+  return ({ manga, titles: others, words: otherWords }: CatalogueEntry) =>
+    (['url', 'mangadexId', 'mangaupdatesId'] as const).some(
+      (fact) => series[fact] && series[fact] === manga.pending[fact]
+    ) ||
+    (others.some((title) => titles.has(title)) &&
+      // Names too short to have words can only be compared whole.
+      (otherWords.some((word) => words.has(word)) || plain(manga.authors).trim() === authors));
+}
+
 /* ------------------------------------------------------------------ */
 /* Reading                                                             */
 /* ------------------------------------------------------------------ */
@@ -90,6 +107,11 @@ export interface PendingState {
   reading: PendingManga[];
   /** Authors written in another way elsewhere, or with the surname first, and how they should be. */
   names: Map<string, string>;
+  /**
+   * The ids of a series wherever it is without having been read. There can be several:
+   * it may be on both lists, or have been added here as well.
+   */
+  findSame: (series: Identity) => string[];
 }
 
 function progressOf({ chapter }: PendingSeries, seen: string | undefined): Progress {
@@ -211,7 +233,13 @@ export function usePending(mangas: Manga[]): PendingState {
       if (isDone(entry) || (series.url && pages.has(series.url))) continue;
       (markOf.get(id)?.state === 'dropped' ? dropped : pending).push(named(entry.manga));
     }
+    const findSame = (series: Identity) => {
+      const isSame = sameMatcher(series);
+      const unread = [...listedReading, ...catalogued].filter((entry) => !isDone(entry));
+      return [...new Set(unread.filter(isSame).map((entry) => entry.manga.id))];
+    };
     return {
+      findSame,
       available: { pending: catalogued.length > 0, reading: listedReading.length > 0 || reading.length > 0 },
       pending,
       dropped,
@@ -261,7 +289,8 @@ async function save(changes: Omit<PendingMark, 'rev'>[]): Promise<Undo> {
 const mark = (id: string, state: PendingMark['state'], series?: string) => save([{ id, state, series }]);
 
 /** `series` is the one it became in the collection. */
-export const markRead = (id: string, series: string) => mark(id, 'read', series);
+export const markRead = (ids: string[], series: string) =>
+  save(ids.map((id) => ({ id, state: 'read' as const, series })));
 export const dropPending = (id: string) => mark(id, 'dropped');
 export const beginPending = (id: string) => mark(id, 'reading');
 /** Back to the series still to read, whether it was dropped or being read. */
