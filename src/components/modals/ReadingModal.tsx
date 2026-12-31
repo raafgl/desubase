@@ -75,7 +75,12 @@ export function ReadingModal({
       }
       footer={
         <>
-          <button type="button" onClick={onUpToDate} disabled={upToDate || !chapter} className="ui-hover">
+          <button
+            type="button"
+            onClick={onUpToDate}
+            disabled={upToDate || !chapter}
+            className={upToDate || !chapter ? 'ui-hover' : 'is-main'}
+          >
             <Icon name="check" />
             {t(upToDate ? 'isUpToDate' : 'upToDate')}
           </button>

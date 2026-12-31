@@ -95,3 +95,18 @@ for (const [width, height] of [
     await page.screenshot({ path: test.info().outputPath('genres.png') });
   });
 }
+
+test('what can be pressed in a sheet does not look like what only informs', async ({ page }) => {
+  await openApp(page);
+  await shelf(page, 'Leyendo').click();
+  await page.locator('.series-card').first().click();
+  const sheet = page.getByRole('dialog');
+  const fill = (selector: string) =>
+    sheet
+      .locator(selector)
+      .first()
+      .evaluate((element) => getComputedStyle(element).backgroundImage);
+  await expect(sheet.locator('.ds-acts .ds-act').first()).toBeVisible();
+  expect(await fill('.ds-cells > *')).toBe('none');
+  expect(await fill('.ds-acts .ds-act')).toContain('linear-gradient');
+});

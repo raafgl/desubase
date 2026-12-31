@@ -1428,22 +1428,53 @@ section + section > .ds-found {
   /* It shares the line with what can be done. */
   margin-bottom: -1px;
 }
+/*
+ * What can be pressed is a pane of glass: a veil of light with a bright edge, more
+ * solid than what only informs and quieter than its text. Nothing sharp ever sits
+ * behind it, so it needs no live blur. The main action of each dialog goes in ink.
+ */
+:root {
+  --glass: linear-gradient(180deg, rgb(255 252 239 / 0.48), rgb(255 252 239 / 0.24));
+  --glass-edge:
+    inset 0 1px 0 rgb(255 255 255 / 0.85), inset 1px 0 0 rgb(255 255 255 / 0.4),
+    inset 0 -10px 14px -10px rgb(255 255 255 / 0.45);
+}
+html[data-mode='dark'] {
+  --glass: linear-gradient(180deg, rgb(255 252 239 / 0.17), rgb(255 252 239 / 0.07));
+  --glass-edge:
+    inset 0 1px 0 rgb(255 255 255 / 0.4), inset 1px 0 0 rgb(255 255 255 / 0.18),
+    inset 0 -10px 14px -10px rgb(255 255 255 / 0.15);
+}
+.ds-acts > .ds-act,
+.ds-foot button:not(.is-main):not(:disabled),
+.ds-form__acts button,
+.ds-upload {
+  background-image: var(--glass);
+  box-shadow: var(--glass-edge);
+}
+@media (hover: hover) {
+  /* Under the pointer the pane fills with ink, and a veil on top would wash it out. */
+  :is(.ds-acts > .ds-act, .ds-foot button, .ds-form__acts button, .ds-upload).ui-hover:hover:not(:disabled) {
+    background-image: none;
+    --glass-edge: 0 0 #0000;
+  }
+}
 .ds-acts {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  gap: 1px;
   flex: none;
   overflow: hidden;
   border: solid var(--fg);
   border-width: 1px 0;
 }
 .ds-acts > .ds-act {
-  /* One more, so that its line falls under the edge. */
-  width: calc(100% + 1px);
-  min-height: 49px;
-  margin-bottom: -1px;
+  /* The line around each pane falls in the gap, so it is never doubled. */
+  box-shadow:
+    0 0 0 1px var(--fg),
+    var(--glass-edge);
+  min-height: 52px;
   padding: 0 32px;
-  border-right: 1px solid var(--fg);
-  border-bottom: 1px solid var(--fg);
 }
 .ds-acts > :last-child:nth-child(odd) {
   grid-column: 1 / -1;
